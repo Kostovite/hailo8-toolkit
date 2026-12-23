@@ -14,6 +14,11 @@ the Hailo Dataflow Compiler (tested with DFC 3.33) and HailoRT (4.23).
 
 **Start here: [convert/COMPILE_GUIDE.md](convert/COMPILE_GUIDE.md)** (build, install the fast compiler, convert, verify).
 
+**New (2026-12-23): [docs/HAILO8_EXPLAINED_20261223.md](docs/HAILO8_EXPLAINED_20261223.md)** explains how the chip computes,
+which patterns the stock tools get wrong without a message and how to repair them, why compiles fail or are slow, the HEF format, and how to
+read the running chip over PCIe. Operator by operator: [docs/HAILO8_OPERATOR_SUPPORT.md](docs/HAILO8_OPERATOR_SUPPORT.md).
+The scripts in this repository are older than these documents.
+
 ## What is here
 
 | Folder | Contents |
