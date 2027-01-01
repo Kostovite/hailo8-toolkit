@@ -1,8 +1,0 @@
-{
- "case": "IsInf_where",
- "rewrite_vs_orig_db": 349.19282346339094,
- "ops_after": [
-  "Conv"
- ],
- "opset_after": 17
-}

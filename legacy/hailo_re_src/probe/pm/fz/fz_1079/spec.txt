@@ -1,1 +1,0 @@
-c=96 h=20 maxpool maxpool pad_conv gelu

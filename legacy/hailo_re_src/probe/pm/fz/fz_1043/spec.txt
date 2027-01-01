@@ -1,1 +1,0 @@
-c=96 h=24 sub bilinear up_down conv5 layernorm fpn
