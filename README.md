@@ -121,3 +121,10 @@ Hailo-8's 26.2 TOPS peak applies to **8-bit dense convolutions** (`Conv 3×3`: *
 - [docs/ADDING_A_BACKEND.md](docs/ADDING_A_BACKEND.md) — How to add ARM SVE, RISC-V RVV, Apple AMX, or a new GPU backend
 - [docs/HAILO8_EXPLAINED_20261223.md](docs/HAILO8_EXPLAINED_20261223.md) — Deep-dive on Hailo-8 arithmetic, silent faults, HEF format, and PCIe debugging
 - [docs/HAILO8_OPERATOR_SUPPORT.md](docs/HAILO8_OPERATOR_SUPPORT.md) — Operator-by-operator notes
+
+## License
+
+This project is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+- Free for personal, hobbyist, academic, research, and nonprofit use.
+- Commercial use requires a separate license from the copyright holder (Kostovite).
