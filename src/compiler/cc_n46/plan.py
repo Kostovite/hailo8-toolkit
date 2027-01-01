@@ -1,1 +1,393 @@
-/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/cc_n46/plan.py
+"""plan.py: form of every layer for a wanted speed, chosen over a table of all legal forms instead of a greedy search.
+ forms(layer) -> table [(want, pieces, axis, ...)] with the steps of the slowest piece for every number of subclusters (steps of the real program, layers.cost)
+ plan(net, T)  -> wants so that every layer needs at most T steps, least units, and the pieces of neighbouring layers can be wired (beam search over the layers in order)
+ fast(har, out) -> compiles the fastest plan that can be placed.   python plan.py IN.har OUT.hef"""
+import copy, fastmemo; import wcol, sys, os, json, time, math, collections, re, multiprocessing as mp; ARGV = list(sys.argv)
+import owncc, front, legal, layers as LY, glue, part; from front import Unsupported
+up = lambda a, b: -(-a // b); cols = owncc.cols
+LCU, SCU, MEM = int(os.environ.get("OWN_LCU", 124)), 500, 940
+def buf(S, n=8, host=False):
+    if up(n * S, 4096) > 22: n = max(2, 22 * 4096 // S)   # very wide rows (windows of a 16-bit 5x5 / 7x7): the real buffers hold 2 or 3 rows, 8 are out of reach
+    return dict(n=n, p=False, f="cons", b=up(n * S, 4096), u=S, S=S, host=host, need=n)
+SRC = {}   # id(list of layers) -> layers that write the shared buffer, for strips in groups (legal.groups)
+class Form:
+    """w = value for want, p = list of pieces (layers), axis, opt[i] = [(steps, nsc)] per piece, extra layers (joins) if the readers need one buffer"""
+    def __init__(s, w, p, axis, opt): s.w, s.p, s.axis, s.opt = w, p, axis, opt; s.src = SRC.get(id(p), p); s.m = (sum("x0" in (getattr(y, "sd", None) or {}) for y in p) or sum("__s" in y.name for y in p) or sum(y.op == "gap" for y in p)) if s.src is not p else len(p); s.n = len(s.src); e = cols(p[0]); z = [up(y.wo, e) if axis == "w" else up(y.o, e) * e for y in s.src]; s.off = [sum(z[:i]) for i in range(len(z) + 1)]; s.best = max(o[-1][0] for o in opt)
+    def w3(s, T):
+        """32 KB blocks of the 16-bit weights that do not fit into the subclusters, per piece"""
+        r = []
+        for y, o in zip(s.p, s.opt):
+            n = next((n for c, n in o if c <= T), 1); b = y.c * y.k ** 2 * up(y.o, 4) * 4 * 2 if y.op == "conv" and y.bits == "a16_w16_a16" and y.groups == 1 else 0; r.append(n * max(0, up(up(b, n) - 16256, 0x8000)) if b > n * 0x4000 else 0)
+        return r
+    def sc(s, T): return sum(next((n for c, n in o if c <= T), 99) for o in s.opt)
+def pieces(x, w):
+    """the layers form w turns x into (without the glue layer) and its axis"""
+    if w == 1: return [x], None
+    if isinstance(w, str) and "+" in w:
+        a, b = w.split("+")
+        if a == "dense": return pieces(legal.dense(x, x.c), int(b) if b.isdigit() else b)
+        if a[:3] == "cut" and b[0] == "w" and b[-1] == "j":   # 16-bit depthwise: groups of channels, each in strips with one shared buffer (RULES 268)
+            p, e = [], []
+            for y in pieces(x.dw0, a)[0]: q, _ = pieces(legal.dense(y, y.c), b); p += q; e += SRC[id(q)]
+            SRC[id(p)] = e; KEEP.append(p); return p, "c"
+        q, ax = pieces(x, a); return [legal.dense(y, y.c) for y in q], ax
+    if w == "dense": return [legal.dense(x, x.c)], None
+    q = (legal.cutdn if x.op == "activation" else legal.cutcalcw)(x, int(w[1:])) if isinstance(w, str) and re.fullmatch(r"k\d+", w) else (legal.cutglidew(x, int(w[2:])) if w[1] == "w" else legal.cutglide(x, int(w[1:]))) if isinstance(w, str) and re.fullmatch(r"gw?\d+", w) else legal.cutlane(x, int(w[4:]), {}) if isinstance(w, str) and w.startswith("lane") else legal.splitw(x, int(w[1:].rstrip("j")), w[-1] == "j") if isinstance(w, str) and w[0] == "w" else legal.splitcj(x, int(w[1:-1])) if isinstance(w, str) and re.fullmatch(r"c\d+j", w) else legal.cutgap(x, int(w[3:])) if x.op == "gap" else legal.cutdw(x, int(w[3:]), {}) if isinstance(w, str) else legal.fused(x, w, {}) if len(x.inp) > 1 else legal.split(x, w)
+    if q[-1].op != "glue" and isinstance(w, str) and w[-1] == "j": p = [y for y in q if y.op != "glue"]; SRC[id(p)] = [q[-1]]; KEEP.append(p); GL.update({y.name: y for y in q if y.op == "glue" or x.bits == "a8_w8_a8"}); return p, None
+    if x.op == "gap": SRC[id(q)] = [q[-1]]; KEEP.append(q); GL.update({y.name: y for y in q}); return q, None   # pieces of a global pool + the joins of their small results
+    if q[-1].op != "glue": return q, None
+    p = [y for y in q if y.op != "glue"]
+    if any("__z" in y.name for y in p): r = {y.name: y for y in p}; SRC[id(p)] = [r[a] for a in q[-1].inp]; KEEP.append(p); GL.update({y.name: y for y in q[:-1] if y.op == "glue"})
+    return p, q[-1].axis
+DWG = os.environ.get("OWN_DWG", "1") != "0"; KEEP = []; GL = {}; LANES = os.environ.get("OWN_LANES", "1") != "0"; GLIDE = os.environ.get("OWN_GLIDE", "1") != "0"
+class Table:
+    def __init__(s, net): s.net = net; s.F = {}; s.C = {}
+    def opts(s, y):
+        """[(steps, subclusters)] of one piece, fewer steps with more subclusters"""
+        I = []
+        for j, a in enumerate(y.inp):
+            z = s.net.L.get(a) or GL[a]; h = z.op == "input_layer"; e = 8 if h else cols(z); W = up(z.wo, e); S = W * z.o if h else W * up(z.o, e) * e; S += S % 2 if h else 0; I.append(dict(buf(S, wcol.reach(y) + 3 if wcol.lanes(y) else 8, host=h), u=S if owncc.coff(y, j) is None else W * up(y.cs[j], e) * e))
+        key = (y.op, y.k, y.s, y.h, y.w, y.c, y.ho, y.wo, y.o, y.bits, wcol.lanes(y), wcol.slid(y), repr(getattr(y, "ex", None)), repr(sorted((getattr(y, "sd", None) or {}).items())), tuple((b["S"], b["u"], b["host"]) for b in I), y.name.split("__")[0])
+        if key not in s.C: s.C[key] = fastmemo.forms(y, I, lambda: s.opts_(y, I))
+        return s.C[key]
+    def opts_(s, y, I):
+        best = {}
+        for cy, n, v in sorted(LY.variants(y), key=lambda z: (z[1], z[0])):
+            if any(q <= cy for m, q in best.items() if m <= n): continue
+            for rows in (16,) if wcol.lanes(y) else (8, 3, 2) if y.op == "wwin" else (2 * y.m["k"],) if y.op == "wmov" else (8,):
+                try: c, w = LY.cost(y, I, [buf(LY.stride(y, False, n, v), rows)], n, v)
+                except Exception as e: c, w = None, repr(e)
+                if not w: break
+            if not w and not any(q <= c for m, q in best.items() if m <= n): best[n] = c
+        return [(best[n], n) for n in sorted(best)]
+    def join(s, x, f):
+        """(steps of the slowest layer, number of layers) of the layers that write the pieces of form f into one buffer"""
+        if not hasattr(f, "j"):
+            try: z = [s.net.L, {y.name: y for y in f.p}]; M = {**z[0], **z[1]}; q = legal.unglue(legal.glued(x, f.src, f.axis), M); M.update({y.name: y for y in q}); old = s.net.L; s.net.L = M; q = [y for y in q if y.op != "glue"]; o = [s.opts(y) for y in q]; s.net.L = old; f.j = (max(a[-1][0] for a in o), len(q)) if all(o) else (1 << 40, 0)
+            except (Unsupported, KeyError, AssertionError): f.j = 1 << 40, 0
+        return f.j
+    def forms(s, k):
+        if k in s.F: return s.F[k]
+        x = s.net.L[k]; W = up(x.wo, cols(x)); O = up(x.o, 8); w8 = [p for p in range(2, min(W, 16) + 1) if up(W, p) < up(W, p - 1)]; s8 = [p for p in (2, 3, 4, 5, 6, 7, 8, 10, 12, 16) if p <= O and up(O, p) < up(O, p - 1)]; R = [1]
+        if x.op == "conv": R += [f"w{p}" for p in w8] + s8 + ([f"w{p}j" for p in w8 if p <= 6 or x.bits == "a16_w16_a16"] if x.bits == "a16_w16_a16" and x.k == 3 and legal.plain3(x) or x.bits == "a8_w8_a8" and (any(y.op == "concat" and k in y.inp for y in s.net.L.values()) or sum(k in y.inp for y in s.net.L.values()) >= 3) else []) + [f"c{p}j" for p in s8 if p <= (6 if x.bits == "a16_w16_a16" else 8) and (x.bits == "a16_w16_a16" or len(x.inp) == 1)]
+        gx = legal.clone(x, g=None, geo0=x.geo1) if getattr(x, "geo1", None) else x   # a window with a learned program (5x5, 7x7): the gliding forms start from the layer before that choice
+        if x.op == "conv" and GLIDE and wcol.canglide(gx) and (getattr(gx, "geo", None) or getattr(gx, "geo0", None)): R += [f"g{p}" for p in [1] + s8] + [f"gw{p}" for p in w8]   # calculated, window gliding over the strips (slide8.py)
+        if x.op == "conv" and CALCW and x.o <= 32 and wcol.cancalcw(x): R += [f"k{p}" for p in (2, 3, 4, 8) if p <= up(x.wo, 4 if x.bits == "a16_w16_a16" else 8)]   # few outputs = few units = waiting for the results to be written: pieces along the width (RULES 255)
+        if getattr(x, "ex", None): R = [z for z in R if str(z)[0] == "g"]   # second input behind the centre of the window: only the gliding forms
+        if DWG and getattr(x, "dw0", None) is not None and x.dw0.c == x.c == x.o and "__" not in k: R += [f"cut{p}+w{q}j" for p in s8 if x.c % (8 * p) == 0 and up(O, p) <= 4 for q in w8]
+        if x.op == "dw":
+            R += [f"cut{p}" for p in s8] + ([f"lane{p}" for p in [1] + s8] if LANES and wcol.canlane(x) else [])
+            if x.k == 3 and x.bits == "a8_w8_a8": R += [f"w{p}" for p in w8] + ["dense"] * (x.c <= 128) + [f"dense+w{p}" for p in w8 if x.c <= 128] + [f"cut{p}+dense" for p in s8]
+        elif x.op == "gap": R += [f"cut{p}" for p in s8 if p <= 8]
+        elif x.op == "activation" and (x.o >= 16 or CALCW): R += [f"cut{p}" for p in s8 if p <= 8 and x.o % 8 == 0]; R += [f"k{p}" for p in (2, 3, 4, 8) if p <= up(x.wo, 8) and x.bits == "a16_w16_a8"] if CALCW else []   # change of precision: one controller works 2.25 steps per pixel (16 -> 8 bit), the channels do not depend on each other
+        elif x.op in ("maxpool", "avgpool") or x.op == "resize" and x.c == x.o: R += [f"cut{p}" for p in s8]
+        elif x.op == "ew_add" and x.bits == "a8_w8_a8" and x.o > (15 if ADDCUT else 1024): R += [f"cut{p}" for p in s8 if x.o <= 1024 * p and (p <= 4 or x.o > 1024)]   # an add of pieces + pieces has more than 7 inputs: cut like its sources, every part reads its own (RULES 255)
+        elif legal.chancut(x): R += [f"cut{p}" for p in s8 if p <= 8]   # d2s, 16-bit multiply, subtract: one unit wide, the slowest layers of hard_convT_8 and hard_layernorm_8 (RULES 264)
+        F = []
+        for w in R:
+            try: p, ax = pieces(gx if str(w)[0] == "g" else x, w); o = [s.opts(y) for y in p]
+            except (Unsupported, KeyError, AssertionError): continue
+            if all(o): F.append(Form(w, p, ax, o))
+        s.F[k] = F; return F
+def need(src, f, i, j):
+    """pieces of form src which piece i of form f reads on input j"""
+    y = f.p[i]; n = src.n
+    if n == 1: return [0]
+    sd = getattr(y, "sd", None) or {}; a, b = 0, 1 << 30
+    if src.axis == "c" and owncc.coff(y, j) is not None: a = owncc.coff(y, j); b = a + y.cs[j]
+    elif src.axis == "w" and "x0" in sd: a = sd["x0"] if j == 0 else sd["v0"]; b = (sd.get("xe") or sd["v0"] * y.s + up(y.w, cols(y)) + (y.k > 1)) if j == 0 else a + up(y.wo, cols(y))
+    return [q for q in range(n) if src.off[q] < b and src.off[q + 1] > a]
+def one(f):
+    """form f as its readers see it behind joining layers: one buffer"""
+    if not f.axis: return f
+    if not hasattr(f, "one"): f.one = copy.copy(f); f.one.n, f.one.axis, f.one.off = 1, None, [0, f.off[-1]]
+    return f.one
+BEST = [1 << 60]   # fastest plan of the starting points tried so far (bound for the next ones)
+TRIM = os.environ.get('OWN_TRIM', '1') != '0'
+JOINX = set()   # tensors whose reader could not reach all their pieces: they may get joining layers too (RULES 258)
+JOINS = os.environ.get("OWN_JOINS", "1") != "0"; CALCW = os.environ.get("OWN_CALCW", "1") != "0"; ADDCUT = os.environ.get("OWN_ADDCUT", "1") != "0"
+def joined(f):
+    if not hasattr(f, "jo"): one(f); f.jo = copy.copy(f); f.jo.joined = 1
+    return f.jo
+def plan(tab, T, beam=60, base={}):
+    """{layer: want} or Unsupported with the layer that stops it"""
+    N = tab.net.L; K = [k for k, x in N.items() if x.op not in ("input_layer", "output_layer")]; last = {}
+    for i, k in enumerate(K):
+        for a in N[k].inp: last[a] = i
+    B = [(0., {}, {}, (0, 0, 0))]; far = None   # cost, form of every layer, readers per piece, units
+    for i, k in enumerate(K):
+        x = N[k]
+        if x.op == "glue":   # pieces made by legal.run itself: they stay whole
+            q = [N[a] for a in x.inp]; f = Form(1, q, x.axis, [[(0, 0)]] * len(q)); f.n = len(q)
+            B = [(c0, {**sel, k: f}, rd, u) for c0, sel, rd, u in B if all(sel[a].n == 1 for a in x.inp)]
+            if not B: raise Unsupported(f"{k}: a piece of a joined tensor is split")
+            continue
+        F = [f for f in tab.forms(k) if f.best <= T]; F = [f for f in F if not (f.axis and f.n > 4 and sum(f.w3(T)) > 100)] or F   # 5 pieces or more stand in the cluster of their reader
+        if JOINS and x.op in ("conv", "dw") and k not in legal.NOGLUE and (k in JOINX or sum(k in y.inp for y in N.values()) > 1 or any(k in y.inp and y.op in ('concat', 'glue') for y in N.values())): F = F + [joined(f) for f in F if f.axis]   # several readers: pieces with joining layers behind them are one more choice
+        if not F: raise Unsupported(f"{k}: fastest form has {min((f.best for f in tab.forms(k)), default=None)} steps")
+        E = []; why = collections.Counter()
+        for c0, sel, rd, u in B:
+            for f in F:
+                r = dict(rd); ok = True; blk = 0; join = 0; fan = 0; nin = [0] * f.m
+                for j, a in enumerate(x.inp):
+                    if N[a].op == "input_layer": blk += f.m * 2; [nin.__setitem__(q, nin[q] + 1) for q in range(f.m)]; fan += max(0, up(f.m - 4, 3)) if f.m > 4 else 0; continue
+                    s = one(sel[a]) if a in legal.NOGLUE or getattr(sel[a], 'joined', 0) else sel[a]; e = cols(N[a]); unit = up(N[a].o, 8) * 8 if s.axis == "w" else up(N[a].wo, e); rows = (x.k + x.s + 2 if x.k > 1 else 3)
+                    if x.op in ("concat",) and s.axis == "w": ok = False; why["concat of width pieces"] += 1; break
+                    cnt = list(r.get(a, (0,) * s.n))
+                    for q in range(f.m):
+                        z = need(s, f, q, j); nin[q] += len(z)
+                        for m in z: cnt[m] += 1; blk += max(1, up((s.off[m + 1] - s.off[m]) * unit * rows, 4096))
+                    r[a] = tuple(cnt)
+                    if max(cnt) > 4 and (e == 4 and (s.n == 1 or N[a].op == "glue") or e == 8 and s.n == 1 and N[a].op != "glue"): fan += up(max(cnt) - 4, 3) + (N[a].op == "glue"); r[a] = (4,) * s.n; continue   # legal.fanout: later readers get copies
+                    if max(cnt) > 4: ok = False; why["fan"] += 1; break
+                for a in x.inp if ok else ():   # pieces side by side for several readers: reach of the APUs
+                    if N[a].op != "input_layer" and sel[a].axis and a not in legal.NOGLUE and not getattr(sel[a], 'joined', 0):
+                        U = r.get(("U", a), ()) + tuple(tuple(need(sel[a], f, q, x.inp.index(a))) for q in range(f.m)); pp = max(map(len, U)); sh = max(sum(i in u and len(u) == pp for u in U) for i in range(sel[a].n)); r["U", a] = tuple(sorted(U))   # the copies for ALL reading layers come from the same output unit (as in owncc.glay), not only those of this layer
+                        if pp > 1 and (pp > 4 and sh > 1 or not glue.space(pp, sh)): ok = False; why["reach"] += 1
+                if ok and max(nin) > 7: ok = False; why["inputs"] += 1
+                if not ok: continue
+                jl = 0
+                if f.axis and (k in legal.NOGLUE or getattr(f, 'joined', 0) or any(N[y].op not in legal.GR for y in N if k in N[y].inp)):   # joining layers in front of a reader that needs one buffer
+                    jc, jl = tab.join(x, f)
+                    if jc > T: why["output"] += 1; continue
+                v = (u[0] + len(f.p) + jl + fan, u[1] + f.sc(T) + jl + fan, u[2] + blk + 2 * jl + 4 * fan + sum(f.w3(T)))
+                if v[0] > LCU or v[1] > SCU or v[2] > MEM: why["units"] += 1; continue
+                E.append((v[0] / LCU + v[1] / SCU + v[2] / MEM, {**sel, k: f}, r, v))
+        if not E: raise Unsupported(f"{k}: {dict(why)}")
+        best = {}; live = [a for a in K[:i + 1] if last.get(a, -1) > i]
+        for z in sorted(E, key=lambda z: z[0]):
+            q = tuple((z[1][a].w, getattr(z[1][a], 'joined', 0), z[2].get(a), z[2].get(("U", a))) for a in live)
+            if q not in best: best[q] = z
+        B = sorted(best.values(), key=lambda z: z[0])[:beam]
+    return {**{k: f.w for k, f in B[0][1].items() if f.w != 1 and N[k].op != "glue"}, **{k + ":join": 1 for k, f in B[0][1].items() if getattr(f, "joined", 0)}}, B[0][3]
+def lift(tab, w):
+    """wishes for pieces legal.run made itself (X__s0, X__s1 ..) -> one wish for the layer X: a wish for such a piece is never read"""
+    r = {}
+    for k, v in w.items():
+        m = re.fullmatch(r"(.+)__s\d+", k); n = sum(bool(re.fullmatch(re.escape(m[1]) + r"__s\d+", z)) for z in tab.net.L) if m else 0
+        if m and m[1] not in w and isinstance(v, int): r[m[1]] = max(r.get(m[1], 0), n * v)
+        else: r[k] = v
+    return r
+NOROOM = re.compile(r"glued tensor ([\w/.]+): (?:more than 22 blocks|\d+ readers of \d+ pieces)")
+def toolong(c, e):
+    """glued tensors of c that need more than 22 blocks, or more copies than the output units reach"""
+    q = set(NOROOM.findall(str(e)))
+    for g in getattr(c, "glue", {}):
+        try: c.glay(g, {})
+        except Unsupported as x: q |= set(NOROOM.findall(str(x)))
+        except (KeyError, AttributeError, IndexError): pass
+    return q
+def search1(net, log=lambda *a: None, step=1.05, base={}):
+    keep = set(legal.NOGLUE)
+    try:
+        for _ in range(40):
+            r = search2(net, log, step, base)
+            if r is not None: return r
+        return []
+    finally: legal.NOGLUE.clear(); legal.NOGLUE.update(keep)
+def search2(net, log=lambda *a: None, step=1.05, base={}):
+    """[(steps of the slowest layer after the real allocation, subclusters, budget, wants)] fastest first"""
+    tab = Table(legal.run(front.L_(**net.__dict__), base)); K = [k for k, x in tab.net.L.items() if x.op not in ("input_layer", "output_layer", "glue")]
+    lo = [min((f.best for f in tab.forms(k)), default=None) for k in K]; hi = [next((f.best for f in tab.forms(k) if f.w == 1), 0) for k in K]
+    if None in lo: raise Unsupported("no form of layer " + K[lo.index(None)])
+    T = max(lo); R = {}; seen = set(); stop = last_ = None; same = 0
+    if TRIM and T >= 1.25 * BEST[0]: raise Unsupported(f"cannot beat the best plan: {T} steps at least")   # no form of the slowest layer is fast enough
+    while 1:
+        if TRIM and (T > 2 * BEST[0] or len(R) >= 10 and T > 2 * min(R)[0]): break   # slower targets only give more plans to fall back to
+        try:
+            c = None; keep = set(legal.NOGLUE); w, u = plan(tab, T); w = {**base, **{k: f"skip+{v}" if base.get(k) == "skip" else v for k, v in lift(tab, w).items()}, **{a + ":join": 1 for a in sorted(legal.NOGLUE)}}; key = json.dumps(w, sort_keys=True)
+            if key not in seen:
+                seen.add(key); c = owncc.C(net, want=w)
+                if c.why: raise Unsupported("; ".join(c.why))
+                m = c.modes()
+                for b in (400, u[1] + 24, u[1]):
+                    v = c.alloc(m, b); n = sum(z[0] for z in v.values()); r = (c.bottleneck[1], n)
+                    if r not in R: R[r] = (*r, b, w); log("plan", round(T), *r, c.bottleneck[0], w)
+            legal.NOGLUE.clear(); legal.NOGLUE.update(keep)
+        except (Unsupported, KeyError) as e:
+            legal.NOGLUE.clear(); legal.NOGLUE.update(keep)
+            log("no", round(T), str(e)[:100]); stop = str(e); mx = re.match(r"(\S+): \{.*'(reach|fan|inputs)'", stop)
+            if mx and mx[1] in tab.net.L and os.environ.get("OWN_JOINX", "1") != "0":
+                nw = {a for a in tab.net.L[mx[1]].inp if a in tab.net.L and tab.net.L[a].op in ("conv", "dw")} - JOINX - legal.NOGLUE
+                if nw: JOINX.update(nw); log("joining layers allowed behind", sorted(nw)); continue   # the same target again
+            q = q = toolong(c, e) - legal.NOGLUE if NOROOM.search(str(e)) else ()
+            m_ = re.match(r"['\"]?(\S+): a piece of a joined tensor is split", str(e))   # a joined tensor inside a joined tensor: the outer one gets a joining layer, before every plan was given up
+            if m_: q = {m_[1]} - legal.NOGLUE
+            if q and len(legal.NOGLUE) < 40: legal.NOGLUE.update(q); log("joining layers for", sorted(q)); return None   # these tensors get joining layers, as owncc.fit does; look again
+        mg = re.match(r"(\S+): \{.*'(reach|fan|inputs)'", stop or "") if not R else None
+        same = same + 1 if mg and mg[1] == last_ else 0; last_ = mg and mg[1]
+        if mg and (same >= 4 or T >= max(hi + lo)) and mg[1] in tab.net.L:   # a tensor that is in pieces from the start (weights of one layer do not fit into 64 units) with more readers than its blocks serve: no target helps, a joining layer does
+            q = {a for a in tab.net.L[mg[1]].inp if a in tab.net.L and tab.net.L[a].op == "glue"} - legal.NOGLUE
+            if q and len(legal.NOGLUE) < 40: legal.NOGLUE.update(q); log("joining layers behind pieces", sorted(q)); return None
+        top = max(hi + lo) * (1 if R else 6)   # no plan yet: go on; a slower target needs fewer units, readers and reach (res_m_8, dws_m_mix, det_m_16: no plan before)
+        if T >= top: break
+        T = min(T * (step if T < max(hi + lo) else max(step, 1.1)), top)
+    m_ = re.match(r"(\S+): \{.*'(reach|fan|inputs)'", stop or "")
+    if not R and m_ and m_[1] in tab.net.L:   # row-lane layers come in many pieces (16 KB of weights each); a reader takes at most 6: joining layers behind them
+        q = {a for a in tab.net.L[m_[1]].inp if base.get(a) == "whole"} - legal.NOGLUE
+        if q and len(legal.NOGLUE) < 40: legal.NOGLUE.update(q); log("joining layers behind", sorted(q)); return None
+    return sorted(R.values(), key=lambda z: (z[0], z[1]))
+def _acall(b): return _A(b)
+def search(net, log=lambda *a: None, step=1.05):
+    """search1, then again with the slowest 16-bit 3x3 convs in window form ("k:win" = pieces along the width; the plain form works through one strip after the other, which more units do not help)"""
+    R = {}; err = None; pre = {}; JOINX.clear(); BEST[0] = 1 << 60
+    try:   # layers the library cannot write as they are (an 8 -> 16 bit add of 112 columns): the exact rewrites the plain form finds
+        keep = set(legal.NOGLUE)
+        for _ in range(9):
+            c = None
+            try: c = owncc.C(net); c.modes(); break
+            except Unsupported as e:
+                q = toolong(c, e) - legal.NOGLUE
+                if not q: raise
+                legal.NOGLUE.update(q)
+        pre = {k: v for k, v in c.want.items() if isinstance(v, str)}
+        if LANES:   # a depthwise layer the row lanes can write stays whole: no forced rewrite, no detour through helper layers; the planner chooses its form
+            tb = Table(net); free = {k for k, x in net.L.items() if x.op == "dw" and wcol.canlane(x) and (getattr(x, "geo", None) or x.bits == "a16_w16_a16" or any(z.split("__")[0] == k for z in pre)) and tb.forms(k)}
+            pre = {**{k: v for k, v in pre.items() if k.split("__")[0] not in free}, **{k: "whole" for k in free}}
+        if pre: log("rewrites", pre)
+    except (Unsupported, KeyError, AssertionError) as e: log("plain form:", str(e)[:100])
+    finally: legal.NOGLUE.clear(); legal.NOGLUE.update(keep)
+    try:   # conv 3x3 + second input whose weights do not fit into the units (256 -> 256 channels): no form at all, the second input becomes part of the first one (exact, legal.unfuse)
+        tb = Table(legal.run(front.L_(**net.__dict__), pre)); no = {re.sub(r"__s\d+$", "", k) for k, x in tb.net.L.items() if x.op == "conv" and len(x.inp) == 2 and x.k == 3 and not tb.forms(k)}
+        no = {k for k in no if k in net.L and k not in pre}
+        old_ = {re.sub(r"__s\d+$", "", k) for k, v in pre.items() if v == "unfuse"} & set(net.L)   # the plain form had to take them apart
+        for k in sorted(no | old_):   # pieces along the width first: a strip less per piece, then the native second input can be written (RULES 258)
+            if os.environ.get("OWN_FULLSTRIP", "1") == "0": break
+            z_ = []
+            for p in range(2, min(6, up(net.L[k].wo, 8)) + 1):
+                try: tb = Table(legal.run(front.L_(**net.__dict__), {**{a_: v for a_, v in pre.items() if a_.split("__")[0] != k}, k: f"w{p}"})); b_ = [min((f.best for f in tb.forms(y)), default=1 << 40) for y, x in tb.net.L.items() if y.startswith(k + "__") and x.op == "conv"]; z_.append((max(b_, default=1 << 40), p))
+                except (Unsupported, KeyError, AssertionError, IndexError): pass
+            if z_ and min(z_)[0] < 1 << 40: pre = {a_: v for a_, v in pre.items() if a_.split("__")[0] != k}; pre[k] = f"w{min(z_)[1]}"; log("second input in width pieces", k, min(z_)); no = no - {k}
+        if no: legal.run(front.L_(**net.__dict__), {**pre, **{k: "unfuse" for k in no}}); pre.update({k: "unfuse" for k in no}); log("second input taken apart", sorted(no))
+    except (Unsupported, KeyError, AssertionError, IndexError) as e: log("unfuse:", str(e)[:100])
+    def add(base):
+        nonlocal err
+        base = {**{k: v for k, v in pre.items() if k.split("__")[0] not in base or base[k.split("__")[0]] != "skip"}, **base}
+        try: q = search1(net, log, step, base)
+        except (Unsupported, KeyError, AssertionError) as e: err = err or e; log("no seed", base, str(e)[:100]); return
+        for z in q: R.setdefault(z[:2], z)
+        BEST[0] = min([BEST[0]] + [z[0] for z in q]); return q
+    def addall(L):
+        """independent starting points side by side (processes); the same result as one after the other, but for the bound BEST"""
+        nonlocal err
+        jobs = min(len(L), int(os.environ.get("OWN_JOBS", 4)))
+        if jobs < 2 or not TRIM or mp.current_process().daemon: return [add(b) for b in L]
+        global _A
+        def one_(b):
+            nonlocal err
+            err = None; out = []; o = []; R.clear(); log_ = lambda *a: o.append(a); nonlocal log; log = log_; q = add(b); return q, o, err and str(err)[:300]
+        _A = one_
+        import crew; Z = list(crew.run(_acall, L, jobs))   # not Pool (RULES 279)
+        for q, o, e in Z:
+            for a in o: log(*a)
+            err = err or (Unsupported(e) if e else None)
+            for z in q or (): R.setdefault(z[:2], z); BEST[0] = min(BEST[0], z[0])
+        return [z[0] for z in Z]
+    if GLIDE and os.environ.get("OWN_SKIPJOIN", "1") != "0":   # conv with a second input: native, or one gliding window over the join of both (legal.skipjoin); every layer whose fastest form gets faster
+        best = lambda T_, k: max((min((f.best for f in T_.forms(y)), default=1 << 40) for y, z in T_.net.L.items() if (y == k or y.startswith(k + "__")) and z.op not in ("input_layer", "output_layer", "glue")), default=1 << 40); SK = {}
+        for k in [k for k, x in net.L.items() if x.op == "conv" and len(x.inp) == 2 and x.k >= 3]:
+            try: b = best(Table(legal.run(front.L_(**net.__dict__), {k: "skip"})), k)
+            except (Unsupported, KeyError, AssertionError, IndexError) as e: log("no skip form", k, str(e)[:90]); continue
+            try: a = best(Table(legal.run(front.L_(**net.__dict__), {z: v for z, v in pre.items() if z.split("__")[0] == k})), k)
+            except (Unsupported, KeyError, AssertionError, IndexError): a = 1 << 40
+            log("second input of", k, "native", a, "joined", b)
+            if b < a: SK[k] = "skip"
+        if SK: add(SK)
+    else: SK = {}
+    add({})   # softmax over several heads: every part of the heads with units of its own (mm.perhead); no more parts than make the net faster
+    HL = []
+    for n in (2, 4, 8, 16):
+        H = {k + ":heads": n for k, x in net.L.items() if x.op == "esub" and isinstance(getattr(x, "g", 1), int) and getattr(x, "g", 1) % n == 0}
+        if H: HL += [{**b, **H} for b in ([SK, {}] if SK else [{}])]
+    if HL: old = min(R, default=(1 << 40,))[0]; addall(HL[::-1]); log("heads in parts", old, "->", min(R, default=(0,))[0])
+    CA = [k for k, x in net.L.items() if wcol.can(x)] if os.environ.get("OWN_WCOL") is None else []
+    if CA:   # 16-bit windows calculated as one layer (wcol.py): all of them, and only those whose detour is slower at one unit per layer
+        def low(b, k):
+            try: L = Table(legal.run(front.L_(**net.__dict__), {**pre, **b}))
+            except (Unsupported, KeyError, AssertionError, IndexError): return 1 << 40
+            return max((min((f.best for f in L.forms(y)), default=1 << 40) for y, z in L.net.L.items() if (y == k or y.startswith(k + "__")) and z.op not in ("input_layer", "output_layer", "glue")), default=1 << 40)
+        A = {k + ":calc": 1 for k in CA}; add(A); B = {k + ":calc": 1 for k in CA if low({k + ":calc": 1}, k) < low({}, k)} if len(CA) > 1 else {}
+        if B and B != A: add(B)
+    tab = Table(legal.run(front.L_(**net.__dict__), pre)); lo = lambda k: max((next((f.best for f in tab.forms(y) if f.w == 1), 1 << 40) for y, z in tab.net.L.items() if (y == k or y.startswith(k + "__")) and z.op not in ("input_layer", "output_layer", "glue")), default=0)
+    D = sorted(((lo(k), k) for k, x in net.L.items() if x.op == "conv" and legal.plain3(x) and x.k == x.kw == 3 and x.groups == 1 and x.bits == "a16_w16_a16" and len(x.inp) == 1 and x.w % 4 == x.wo % 4 == 0), reverse=True)
+    ok = []
+    for c, k in D:   # layers the window form cannot write (zero point under padding, widths): left out one by one, not the whole set
+        try: legal.run(front.L_(**net.__dict__), {k + ":win": 1}); ok.append((c, k))
+        except (Unsupported, KeyError, AssertionError, IndexError) as e: log("no window", k, str(e)[:100])
+    D = ok; base = {}; done = set()
+    for _ in range(6):   # every layer that holds the net back at the speed reached so far, the best cut of them, again
+        now = min(R)[0] if R else 1 << 40; new = [k for c, k in D if k + ":win" not in base and (c >= now * .95 or not R)]
+        if not new: break
+        best = None; NEXT = {}
+        for b in [{**base, **{k + ":win": p for k in new}} for p in (1, 2, 4)] + [{**{k: p for k in base}, **{k + ":win": p for k in new}} for p in (1, 2, 4) if base]:
+            key = json.dumps(b, sort_keys=True)
+            if key in done: continue
+            done.add(key); q = NEXT[key] if key in NEXT else add(b)
+            if q and (not best or q[0][:2] < best[0]): best = q[0][:2], b
+        if not best or best[0][0] >= now: break
+        base = best[1]
+    if not R and err: raise err
+    return sorted(((*z[:3], {} if z[3] == pre else z[3]) for z in R.values()), key=lambda z: (z[0], z[1]))
+def _one(a):
+    n, cy, sc, b, w, tmp = a; C, net = _G
+    try: c = C(net, want=w); c.tries = int(os.environ.get("OWN_LEARN", 12)); return n, c.compile(tmp, budget=b, plan=False, strict=True), None   # a refused cluster names its smallest impossible group; the layers are divided again without it (RULES 103.245)
+    except (Unsupported, KeyError, RuntimeError, AssertionError) as e: return n, None, str(e)[:140] or repr(e)[:140]
+_G = None
+def spread(I, n):
+    """n of the plans I, evenly over them"""
+    return sorted({I[round((j + .5) * len(I) / n - .5)] for j in range(n)}) if len(I) > n else list(I)
+def rounds(S, build, tries=24, width=4, log=lambda *a: None, now=1 << 60):
+    """S = plans, fastest first: [(steps, subclusters, budget, want)]. The fastest ones first, then with growing steps until one can be placed, then twice the plans between that one and the next faster refused one.
+    build([(j, *S[j])]) yields (j, steps or None, text); only plans faster than `now` are tried -> number of the best one, [refused]"""
+    if any(not w for *_, w in S): i = next(i for i, z in enumerate(S) if not z[3]); q = [z for z in S[i + 1:] if any(k.endswith(":calc") for k in z[3])]; S = S[:i] + (S[i:i + 1] + q if q else [])   # from the plain form on nothing is gained
+    S = [z for z in S if z[0] < now * .98]; best = None; done = {}; step = 1.; fine = 0; L = []
+    while S and len(done) < tries:
+        if best is None:
+            c = S[max(done)][0] * step if done else 0; I = []
+            for j in range(max(done, default=-1) + 1, len(S)):
+                if S[j][0] >= c and len(I) < width: I.append(j); c = S[j][0] * step
+            if not I and len(S) - 1 not in done: I = [len(S) - 1]
+            step = step * 1.04 if step > 1 else 1.04
+        else:
+            lo = max((j for j in done if done[j] is None and S[j][0] < best[0]), default=-1); I = spread([j for j in range(lo + 1, len(S)) if j not in done and S[j][0] < best[0] * .98], width); fine += 1
+            if fine > 2: break
+        if not I: break
+        g = build([(j, *S[j]) for j in I])
+        for j, cy, e in g:
+            done[j] = cy; log("placed" if cy else "placing", *S[j][:2], cy or e)
+            if cy is None: L.append((S[j][0], e[:120])); continue
+            if not best or cy < best[0]: best = cy, j
+            if all(S[z][0] >= best[0] * .98 for z in I if z > j): break
+        g.close()
+    return (best and best[1]), L
+def fast(net, out, log=lambda *a: None, C=None):
+    """compiles the fastest plan that can be placed (four at a time, OWN_JOBS processes); None if no plan is faster than the plain form (or the net has layers the planner cannot judge)"""
+    global _G
+    C = C or owncc.C; net = front.load(net) if isinstance(net, str) else net; t = time.time()
+    try: S = search(net, log)
+    except (Unsupported, KeyError, AssertionError, AttributeError, TypeError, ValueError, IndexError) as e: log("no plan:", repr(e)[:160]); return None
+    ts = round(time.time() - t, 1); _G = C, net; jobs = max(1, int(os.environ.get("OWN_JOBS", 4))); D = {}; top = [1 << 60]
+    def build(A):
+        A = [(*z, f"{out}.plan{z[0]}") for z in A]; import crew; P = crew.run(_one, A, min(jobs, len(A)))
+        try:
+            for j, i, e in P:
+                if i:
+                    cy = i["bottleneck"][1]   # with joining layers it can be slower than planned
+                    if cy < top[0]: top[0] = cy; D["i"] = dict(i, want=next(z for z in A if z[0] == j)[4]); os.replace(f"{out}.plan{j}", out)
+                yield j, i and cy, e
+        finally:
+            P.close()
+            for z in A:
+                if os.path.exists(z[-1]): os.remove(z[-1])
+    best, L = rounds(S, build, log=log)
+    if best is None: return None
+    return dict(D["i"], search=ts, refused=L, t_all=round(time.time() - t, 1))
+if __name__ == "__main__" and len(ARGV) > 2: print(json.dumps({k: v for k, v in (fast(ARGV[1], ARGV[2], lambda *a: print(*a, file=sys.stderr)) or {}).items() if k != "var"})); sys.exit()
+if __name__ == "__main__":
+    A = ARGV[1:]; net = front.load(A[0] if A[0].endswith(".har") else f"../bench/har/{A[0]}.har"); t = time.time(); L = legal.run(front.L_(**net.__dict__), {}); tab = Table(L)
+    for k, x in L.L.items():
+        if x.op not in ("input_layer", "output_layer"): F = tab.forms(k); print(x, "|", "  ".join(f"{f.w}:{f.best}/{sum(o[-1][1] for o in f.opt)}" for f in F))
+    print(round(time.time() - t, 1), "s")
+    for T in (20000, 25000, 30000, 36000, 45000, 60000, 80000, 120000, 200000):
+        try: print(T, *plan(tab, T))
+        except Unsupported as e: print(T, e)
