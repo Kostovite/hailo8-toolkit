@@ -1,5 +1,8 @@
 // Exact integer model of the Hailo-8 data path (see engine.hpp).  Every rule here was measured on the chip; the Python reference is verify/hailo_verify/engine.
 #include "engine.hpp"
+#ifdef OQ_CUDA
+#include "../quant/quant_gpu.hpp"
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -143,6 +146,17 @@ void conv(const Op& o, const Buf& x, Buf& y) {
     int64_t xm = 1;
     for (int64_t i = 0, n = c * H * W; i < n; i++) xm = std::max<int64_t>(xm, X[i] < 0 ? -int64_t(X[i]) : X[i]);
     const int32_t half = s ? 1 << (s - 1) : 0, mask = s ? (1 << s) - 1 : 0;
+#ifdef OQ_CUDA
+    if (s == 0 && ci > 1 && cg > 1 && xm > 0 && xm <= 256) {
+        int64_t km_gpu = 1;
+        const int64_t kn_tot = co * ci * kh * kw;
+        for (int64_t i = 0; i < kn_tot; i++) {
+            const int64_t v = K[i] < 0 ? -int64_t(K[i]) : int64_t(K[i]);
+            if (v > km_gpu) km_gpu = v;
+        }
+        if (xm * km_gpu <= 32768 && oq_gpu::conv_int32(X, c, H, W, K, co, ci, cg, kh, kw, sh, sw, dh, dw, ho, wo, s, xm, km_gpu, q.bits, q.sign, q.wrap, q.sym, y.data())) return;
+    }
+#endif
     if (s >= 0 && s < 31) {
         int64_t km = 1, most = 0;  // largest weight, largest possible sum
         for (int64_t k = 0, n = ci * kh * kw; k < co; k++) {

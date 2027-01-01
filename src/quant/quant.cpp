@@ -1,4 +1,6 @@
 #include "quant.hpp"
+#include <chrono>
+#include <cstdlib>
 #include <exception>
 #include <optional>
 #include <set>
@@ -56,7 +58,12 @@ struct Quantizer {
             const bool filled = x.name.size() > 5 && x.name.compare(x.name.size() - 5, 5, full) == 0;
             if (filled || (B.count(x.name) && far(x)) || x.sign) B[x.name] = 8;
         }
+        const bool prof = std::getenv("OQ_PROFILE") != nullptr;
+        auto clk = [] { return std::chrono::steady_clock::now(); };
+        auto ms = [](auto a, auto b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
+        auto t0 = clk();
         forward(net, calib, F, &Z);
+        auto t1 = clk();
         for (auto& x : net.L)
             if (x.op == "attn") {
                 Layer& y = net.at(x.inp[1]);
@@ -71,7 +78,10 @@ struct Quantizer {
                 Z[y.name] = f;
             }
         gains();
+        auto t2 = clk();
         forms();
+        auto t3 = clk();
+        if (prof) std::fprintf(stderr, "[OQ_PROFILE] forward=%.1f ms  gains=%.1f ms  forms=%.1f ms\n", ms(t0, t1), ms(t1, t2), ms(t2, t3));
         q.name = net.name;
     }
 
@@ -696,7 +706,40 @@ struct Quantizer {
         Vec Ks(Wq);
         for (auto& v : Ks) v += kz;
         y.P["kernel"] = arr(w16 ? 'h' : 'b', x.op == "dw" ? Ints{x.k, x.k, c, 1} : Ints{x.k, x.k, ci, c}, std::move(Ks));
-        Mat acc = rows(oq::one(y, {in.X}, true), idx);
+        // Compute bit-exact pre-bias accumulator ONLY at sampled idx positions (using already-extracted tp)
+        // instead of running full-frame oq::one(y, {in.X}, true) and discarding 99.8% of pixels.
+        Mat acc(tp.r, c);
+        {
+            const int wbits = w16 ? 32 : 16;
+            const int64_t h_sh = s > 0 ? (int64_t(1) << (s - 1)) : 0;
+            const int64_t m_sh = s > 0 ? ((int64_t(1) << s) - 1) : 0;
+            std::vector<int32_t> Wq_i(Wq.size());
+            for (size_t i = 0; i < Wq.size(); i++) Wq_i[i] = int32_t(lrint2(Wq[i]));
+#pragma omp parallel for schedule(static)
+            for (i64 e = 0; e < tp.r; e++) {
+                const double* trow = tp[e];
+                double* arow = acc[e];
+                for (i64 j = 0; j < c; j++) {
+                    const i64 g0 = (j / cg) * ci;
+                    int64_t sum_v = 0;
+                    for (i64 a = 0; a < kk; a++) {
+                        const double* ta = trow + a * x.c + g0;
+                        const int32_t* wa = Wq_i.data() + a * ci * c + j;
+                        for (i64 i = 0; i < ci; i++) {
+                            const int32_t m = wa[i * c];
+                            if (!m) continue;
+                            const int64_t prod = (int64_t(ta[i]) + ti.z) * int64_t(m);
+                            if (s <= 0) sum_v += prod << (-s);
+                            else {
+                                const int64_t qv = (prod + h_sh) >> s;
+                                sum_v += qv - ((qv & 1) & int64_t((prod & m_sh) == h_sh));
+                            }
+                        }
+                    }
+                    arow[j] = wrap(double(sum_v), wbits);
+                }
+            }
+        }
         const double M = w16 ? 4294967296. : 65536.;
         Vec b(sz(c), 0.);
         for (size_t i = 0; i < Wq.size(); i++) b[i % sz(c)] += Wq[i];
@@ -1278,6 +1321,7 @@ IntNet Quantizer::run() {
             std::snprintf(b, sizeof b, "%-14s %s %6.1f dB", k.c_str(), q.at(k).bits.c_str(), 10 * std::log10(std::max(p / double(y.v.size()), 1e-30) / std::max(e / double(y.v.size()), 1e-30)));
             log(b);
         }
+        Z.erase(k);
         for (auto& a : x.inp)
             if (!--left[a] && !net.is_output(a))
                 for (auto* e : {"", "_to8", "_to16", "_qk", "_max", "_exp", "_inv", "_soft"}) X.erase(a + e), F.erase(a + e), Z.erase(a + e);
@@ -1381,17 +1425,12 @@ IntNet choose(const Net& net, const FMap& calib, double target, const Opt& o, co
     std::vector<std::vector<Str>> grp;
     for (size_t i = 0; i < names.size(); i += step) grp.emplace_back(names.begin() + i64(i), names.begin() + i64(std::min(i + step, names.size())));
     Vec harm(grp.size());
-    std::exception_ptr bad;
-#pragma omp parallel for schedule(dynamic, 1)
-    for (size_t i = 0; i < grp.size(); i++) try {
+    // Run sequentially so peak RAM stays 1x (OpenMP + GPU parallelize inside each quantize() call)
+    for (size_t i = 0; i < grp.size(); i++) {
         Bits b = full;
         for (auto& k : grp[i]) b.of[k] = 8;
         harm[i] = err(b) - base;
-    } catch (...) {
-#pragma omp critical
-        bad = std::current_exception();
     }
-    if (bad) std::rethrow_exception(bad);
     std::vector<size_t> order(grp.size());
     std::iota(order.begin(), order.end(), size_t(0));
     std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return harm[a] > harm[b]; });

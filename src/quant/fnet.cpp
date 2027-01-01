@@ -1,4 +1,7 @@
 #include "fnet.hpp"
+#ifdef OQ_CUDA
+#include "quant_gpu.hpp"
+#endif
 
 namespace oq {
 
@@ -57,6 +60,29 @@ void weighted(const Layer& x, const FMap& X, FMap* Z, Vec& Y) {
     Vec W(x.W);
     if (gs > 0) for (auto& w : W) w = double(float(rint2(w / gs) * gs));
     const i64 p = x.top(), pl = x.left(), sw = x.across(), ci = x.ci, G = x.c / ci, co = x.o / G;
+#ifdef OQ_CUDA
+    if (oq_gpu::weighted_conv_f64(
+            X.v.data(), X.n, X.h, X.w, X.c,
+            W.data(), x.b.data(),
+            x.o, x.k, ci, G,
+            x.s, sw, x.d, p, pl, x.ho, x.wo,
+            Z ? Z->v.data() : nullptr, Y.data())) {
+        if (x.act) {
+            const i64 P = X.n * x.ho * x.wo;
+#pragma omp parallel
+            {
+                Vec a(static_cast<size_t>(x.o));
+#pragma omp for schedule(static)
+                for (i64 at = 0; at < P; at++) {
+                    double* yrow = Y.data() + size_t(at * x.o);
+                    x.act->run(yrow, a.data(), x.o);
+                    for (i64 o = 0; o < x.o; o++) yrow[o] = a[size_t(o)];
+                }
+            }
+        }
+        return;
+    }
+#endif
 #pragma omp parallel
     {
         Vec y(static_cast<size_t>(x.o)), a(static_cast<size_t>(x.o));

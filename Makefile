@@ -60,7 +60,9 @@ endif
 ifeq ($(USE_CUDA),1)
   CUDA_ROOT := $(shell dirname $$(dirname $$(which $(NVCC))))
   CUDA_OBJ := $(BUILD)/obj/kernels/cuda_sm52.o
+  QUANT_CUDA_OBJ := $(BUILD)/obj/quant/quant_gpu.o
   CUDA_LIBS := -L$(CUDA_ROOT)/lib64 -lcublas -lcudart_static -lrt -ldl
+  QUANT_CUDA_FLAGS := -DOQ_CUDA=1
   TARGETS += $(BUILD)/test_cuda
 endif
 
@@ -71,10 +73,10 @@ all: $(TARGETS)
 	@echo "=== hailo8-toolkit built in $(BUILD)/ ==="
 	@ls -lh $(TARGETS)
 
-# 1. Bit-exact Hailo-8 integer simulator (zero dependencies except OpenMP)
-$(BUILD)/hvengine: src/engine/main.cpp src/engine/engine.cpp src/engine/engine.hpp
+# 1. Bit-exact Hailo-8 integer simulator (zero dependencies except OpenMP; optional CUDA)
+$(BUILD)/hvengine: src/engine/main.cpp src/engine/engine.cpp src/engine/engine.hpp $(QUANT_CUDA_OBJ)
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(OPENMP) -Isrc/engine src/engine/main.cpp src/engine/engine.cpp -o $@
+	$(CXX) $(CXXFLAGS) $(OPENMP) $(QUANT_CUDA_FLAGS) -Isrc/engine src/engine/main.cpp src/engine/engine.cpp $(QUANT_CUDA_OBJ) -o $@ $(CUDA_LIBS)
 
 # 2. Closed-form silicon library & 26 TOPS spatial-dataflow roofline solver
 $(BUILD)/obj/compiler/%.o: src/compiler/cpp/%.cpp
@@ -102,10 +104,14 @@ $(BUILD)/obj/kernels/cuda_sm52.o: src/runtime/kernels/cuda_sm52.cu src/runtime/k
 	@mkdir -p $(dir $@)
 	$(NVCC) -O3 -Xptxas -O3 -std=c++17 -gencode arch=compute_$(subst sm_,,$(CUDA_ARCH)),code=$(CUDA_ARCH) -w -c $< -o $@
 
+$(BUILD)/obj/quant/quant_gpu.o: src/quant/quant_gpu.cu src/quant/quant_gpu.hpp
+	@mkdir -p $(dir $@)
+	$(NVCC) -O3 -Xptxas -O3 -std=c++17 -gencode arch=compute_$(subst sm_,,$(CUDA_ARCH)),code=$(CUDA_ARCH) -w -c $< -o $@
+
 # 4. C++17 ONNX rewriter + quantizer (requires ORT=/path/to/onnxruntime)
 $(BUILD)/obj/quant/%.o: src/quant/%.cpp
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(OPENMP) -Isrc/engine -isystem $(ORT)/include -DOQ_ORT_LIB=\"$(abspath $(ORT))/lib/libonnxruntime.so.1.18.0\" -c $< -o $@
+	$(CXX) $(CXXFLAGS) $(OPENMP) $(QUANT_CUDA_FLAGS) -Isrc/engine -isystem $(ORT)/include -DOQ_ORT_LIB=\"$(abspath $(ORT))/lib/libonnxruntime.so.1.18.0\" -c $< -o $@
 
 $(BUILD)/obj/quant/num.o: src/quant/num.cpp
 	@mkdir -p $(dir $@)
@@ -113,11 +119,11 @@ $(BUILD)/obj/quant/num.o: src/quant/num.cpp
 
 $(BUILD)/obj/quant/engine.o: src/engine/engine.cpp src/engine/engine.hpp
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(OPENMP) -Isrc/engine -c $< -o $@
+	$(CXX) $(CXXFLAGS) $(OPENMP) $(QUANT_CUDA_FLAGS) -Isrc/engine -c $< -o $@
 
-$(BUILD)/ownquant: $(QUANT_OBJS) $(BUILD)/obj/quant/engine.o
+$(BUILD)/ownquant: $(QUANT_OBJS) $(BUILD)/obj/quant/engine.o $(QUANT_CUDA_OBJ)
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(OPENMP) $^ -o $@ -ldl
+	$(CXX) $(CXXFLAGS) $(OPENMP) $^ -o $@ -ldl $(CUDA_LIBS)
 
 # 5. Heterogeneous zero-copy co-processor (Hailo-8 + CPU SIMD + optional CUDA)
 COHOST_CFLAGS := -O3 -std=c++17 -Wall -Wextra -Wno-misleading-indentation -Wno-unused-parameter -funroll-loops -fno-plt $(if $(filter 1,$(LTO)),-flto=auto) -Isrc/runtime
