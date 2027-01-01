@@ -9,17 +9,23 @@
 
 CXX ?= g++
 NVCC ?= nvcc
-AR ?= ar
+AR ?= gcc-ar
 BUILD ?= build
+PREFIX ?= $(HOME)/.local
 NATIVE ?= 1
+LTO ?= 1
 USE_CUDA ?= 0
 CUDA_ARCH ?= sm_52
 WITH_HAILORT ?= 0
 ORT ?=
 
-CXXFLAGS := -O3 -std=c++17 -Wall -Wextra -fwrapv -ffp-contract=off
+# Max safe optimization flags: bit-exactness preserved (-fwrapv -ffp-contract=off)
+CXXFLAGS := -O3 -std=c++17 -Wall -Wextra -fwrapv -ffp-contract=off -funroll-loops -fno-plt
 ifeq ($(NATIVE),1)
-  CXXFLAGS += -march=native
+  CXXFLAGS += -march=native -mtune=native
+endif
+ifeq ($(LTO),1)
+  CXXFLAGS += -flto=auto
 endif
 OPENMP := -fopenmp
 
@@ -57,7 +63,7 @@ ifeq ($(USE_CUDA),1)
   TARGETS += $(BUILD)/test_cuda
 endif
 
-.PHONY: all test clean help
+.PHONY: all test install clean help
 
 all: $(TARGETS)
 	@echo ""
@@ -85,11 +91,11 @@ $(BUILD)/h8roofline: src/compiler/cpp/h8roofline.cpp $(BUILD)/libowncc.a
 # 3. Pluggable SIMD kernels (scalar / AVX2 / AVX-512 / ARM NEON)
 $(BUILD)/obj/kernels/%.o: src/runtime/kernels/%.cpp src/runtime/kernels/api.hpp
 	@mkdir -p $(dir $@)
-	$(CXX) -O3 -std=c++17 -Wall -Wextra -Wno-misleading-indentation -Isrc/runtime -c $< -o $@
+	$(CXX) -O3 -std=c++17 -Wall -Wextra -Wno-misleading-indentation -funroll-loops -fno-plt $(if $(filter 1,$(LTO)),-flto=auto) -Isrc/runtime -c $< -o $@
 
 $(BUILD)/obj/kernels/cuda_sm52.o: src/runtime/kernels/cuda_sm52.cu src/runtime/kernels/cuda_sm52.hpp
 	@mkdir -p $(dir $@)
-	$(NVCC) -O3 -std=c++17 -gencode arch=compute_$(subst sm_,,$(CUDA_ARCH)),code=$(CUDA_ARCH) -w -c $< -o $@
+	$(NVCC) -O3 -Xptxas -O3 -std=c++17 -gencode arch=compute_$(subst sm_,,$(CUDA_ARCH)),code=$(CUDA_ARCH) -w -c $< -o $@
 
 # 4. C++17 ONNX rewriter + quantizer (requires ORT=/path/to/onnxruntime)
 $(BUILD)/obj/quant/%.o: src/quant/%.cpp
@@ -109,7 +115,7 @@ $(BUILD)/ownquant: $(QUANT_OBJS) $(BUILD)/obj/quant/engine.o
 	$(CXX) $(CXXFLAGS) $(OPENMP) $^ -o $@ -ldl
 
 # 5. Heterogeneous zero-copy co-processor (Hailo-8 + CPU SIMD + optional CUDA)
-COHOST_CFLAGS := -O3 -std=c++17 -Wall -Wextra -Wno-misleading-indentation -Wno-unused-parameter -Isrc/runtime
+COHOST_CFLAGS := -O3 -std=c++17 -Wall -Wextra -Wno-misleading-indentation -Wno-unused-parameter -funroll-loops -fno-plt $(if $(filter 1,$(LTO)),-flto=auto) -Isrc/runtime
 COHOST_LIBS := -isystem $(ORT)/include -L$(ORT)/lib -lonnxruntime -Wl,-rpath,$(abspath $(ORT))/lib -lhailort -lpthread
 ifeq ($(USE_CUDA),1)
   COHOST_CFLAGS += -DCOHOST_CUDA=1 -isystem $(CUDA_ROOT)/include
@@ -128,11 +134,11 @@ $(BUILD)/h8c: tools/h8c
 # 7. Tests
 $(BUILD)/test_kernels: tests/test_kernels.cpp $(KERNEL_OBJS)
 	@mkdir -p $(dir $@)
-	$(CXX) -O3 -std=c++17 -Wall -Wno-misleading-indentation -Isrc/runtime $^ -o $@
+	$(CXX) -O3 -std=c++17 -Wall -Wno-misleading-indentation $(if $(filter 1,$(LTO)),-flto=auto) -Isrc/runtime $^ -o $@
 
 $(BUILD)/test_cuda: tests/test_cuda.cpp $(KERNEL_OBJS) $(CUDA_OBJ)
 	@mkdir -p $(dir $@)
-	$(CXX) -O3 -std=c++17 -Wno-misleading-indentation -Isrc/runtime $^ -o $@ $(CUDA_LIBS)
+	$(CXX) -O3 -std=c++17 -Wno-misleading-indentation $(if $(filter 1,$(LTO)),-flto=auto) -Isrc/runtime $^ -o $@ $(CUDA_LIBS)
 
 test: all
 	./$(BUILD)/test_kernels
@@ -140,6 +146,15 @@ test: all
 ifeq ($(USE_CUDA),1)
 	./$(BUILD)/test_cuda
 endif
+
+install: all
+	mkdir -p $(PREFIX)/bin
+	@for f in hvengine ownquant h8roofline cohost h8c; do \
+	  if [ -x "$(BUILD)/$$f" ]; then \
+	    ln -sf "$(abspath $(BUILD)/$$f)" "$(PREFIX)/bin/$$f"; \
+	    echo "Installed $(PREFIX)/bin/$$f -> $(abspath $(BUILD)/$$f)"; \
+	  fi; \
+	done
 
 clean:
 	rm -rf $(BUILD)
