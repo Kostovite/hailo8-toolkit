@@ -1,12 +1,16 @@
+build/
 __pycache__/
 *.pyc
+*.o
+*.a
+*.so
 *.har
 *.hef
 *.onnx
 *.npy
 *.npz
 *.pt
-hailo_re_src/turbo/t/
+*.raw
 hailo_sdk*.log
 hailort.log
 acceleras.log

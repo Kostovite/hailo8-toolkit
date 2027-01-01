@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""h8c: unified CLI for hailo8-toolkit v2.0 (zero Hailo SDK).
+
+Subcommands:
+  h8c quant   NET.onnx OUT.har [ownquant args...]    # C++17 ONNX rewriter + quantizer
+  h8c compile IN.har OUT.hef [owncc args...]         # Closed-form Rules 1-301 compiler (cc_n46)
+  h8c sim     PLAN.hve IN.bin OUT.bin [REPEAT]       # C++17 bit-exact Hailo-8 simulator
+  h8c profile MODEL.onnx|PROFILE.json [options]      # Closed-form 26 TOPS spatial-dataflow roofline
+  h8c cohost  PLAN.txt PCI_ADDR BATCH FRAMES [...]   # Zero-copy Hailo-8 + CPU SIMD + CUDA runner
+"""
+import json, os, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(HERE) if os.path.basename(HERE) in ("build", "tools") else HERE
+BUILD = os.path.join(ROOT, "build")
+
+def _bin(name):
+    p = os.path.join(BUILD, name)
+    if not os.path.exists(p):
+        sys.exit(f"h8c: missing {p} — run `make` in {ROOT} first")
+    return p
+
+def _profile_onnx(onnx_path, extra_args):
+    import onnx
+    from onnx import shape_inference, helper as oh
+    m = shape_inference.infer_shapes(onnx.load(onnx_path), data_prop=True)
+    g = m.graph
+    shapes = {}
+    for v in [*g.input, *g.output, *g.value_info]:
+        if v.type.tensor_type.HasField("shape"):
+            shapes[v.name] = [d.dim_value for d in v.type.tensor_type.shape.dim]
+    for init in g.initializer:
+        shapes[init.name] = list(init.dims)
+    at = lambda n, k, d=None: next((oh.get_attribute_value(a) for a in n.attribute if a.name == k), d)
+    HOST = {"NonMaxSuppression", "NonZero", "Unique", "Loop", "If", "Scan", "RoiAlign", "TopK"}
+    layers = []
+    for idx, n in enumerate(g.node):
+        if n.op_type in ("Constant", "Identity", "Shape"):
+            continue
+        sin = shapes.get(n.input[0], [1, 1, 1, 1]) if n.input else [1, 1, 1, 1]
+        sout = shapes.get(n.output[0], sin) if n.output else sin
+        def hwco(sh):
+            if len(sh) == 4: return max(1, sh[2]), max(1, sh[3]), max(1, sh[1])
+            if len(sh) == 3: return 1, max(1, sh[1]), max(1, sh[2])
+            if len(sh) == 2: return 1, 1, max(1, sh[1])
+            return 1, 1, max(1, int(sh[-1]) if sh else 1)
+        h, w, c = hwco(sin)
+        ho, wo, o = hwco(sout)
+        kh, kw, sh, sw, grp = 1, 1, 1, 1, 1
+        op = n.op_type
+        if op == "Conv":
+            ks = at(n, "kernel_shape")
+            if ks: kh, kw = ks[0], ks[-1]
+            elif len(n.input) > 1 and n.input[1] in shapes and len(shapes[n.input[1]]) == 4:
+                kh, kw = shapes[n.input[1]][2], shapes[n.input[1]][3]
+            st = at(n, "strides", [1, 1])
+            sh, sw = st[0], st[-1]
+            grp = int(at(n, "group", 1))
+            if grp == c and grp > 1:
+                op = "DepthwiseConv"
+        elif op in ("MatMul", "Gemm"):
+            if len(sin) >= 2 and len(sout) >= 2:
+                wo = max(1, sin[-2]); c = max(1, sin[-1]); o = max(1, sout[-1]); h, w = 1, wo; ho = 1
+        layers.append({
+            "name": n.name or f"{op}_{idx}", "op": op,
+            "h": h, "w": w, "c": c, "ho": ho, "wo": wo, "o": o,
+            "kh": kh, "kw": kw, "sh": sh, "sw": sw, "groups": grp,
+            "bits_in": 8, "bits_w": 8, "bits_out": 8, "host_only": op in HOST,
+        })
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as tf:
+        json.dump({"layers": layers}, tf)
+        tpath = tf.name
+    try:
+        return subprocess.call([_bin("h8roofline"), tpath] + extra_args)
+    finally:
+        os.unlink(tpath)
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    cmd, rest = sys.argv[1], sys.argv[2:]
+    if cmd == "quant":
+        return subprocess.call([_bin("ownquant")] + rest)
+    if cmd == "sim":
+        return subprocess.call([_bin("hvengine")] + rest)
+    if cmd == "cohost":
+        return subprocess.call([_bin("cohost")] + rest)
+    if cmd == "compile":
+        env = os.environ.copy()
+        for k, v in [("OWN_LANE16", "1"), ("OWN_C1", "1"), ("OWN_CR1", "1"),
+                     ("OWN_IA2_COL", "1"), ("OWN_WCOL_S2", "1"), ("OWN_L4P", "1"),
+                     ("OWN_PREFETCH", "1"), ("OWN_STAY", "1"), ("OWN_PLAN", "0")]:
+            env.setdefault(k, v)
+        cc = os.path.join(ROOT, "src", "compiler", "cc_n46", "owncc.py")
+        return subprocess.call([sys.executable, cc, "compile"] + rest, env=env)
+    if cmd == "profile":
+        if not rest:
+            sys.exit("Usage: h8c profile MODEL.onnx|PROFILE.json [--cores 16] [--batch 4] [--ctx 1] [--no-gpu]")
+        if rest[0].endswith(".onnx"):
+            return _profile_onnx(rest[0], rest[1:])
+        return subprocess.call([_bin("h8roofline")] + rest)
+    sys.exit(f"h8c: unknown subcommand '{cmd}' (use quant|compile|sim|profile|cohost)")
+
+if __name__ == "__main__":
+    sys.exit(main())

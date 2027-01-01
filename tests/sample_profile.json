@@ -1,0 +1,10 @@
+{
+  "layers": [
+    {"name": "stem_conv", "op": "Conv", "h": 320, "w": 320, "c": 3, "ho": 160, "wo": 160, "o": 32, "kh": 3, "kw": 3, "sh": 2, "sw": 2, "groups": 1, "bits_in": 8, "bits_w": 8, "bits_out": 8},
+    {"name": "dw_block1", "op": "DepthwiseConv", "h": 160, "w": 160, "c": 32, "ho": 160, "wo": 160, "o": 32, "kh": 3, "kw": 3, "sh": 1, "sw": 1, "groups": 32, "bits_in": 8, "bits_w": 8, "bits_out": 8},
+    {"name": "pw_block1", "op": "Conv", "h": 160, "w": 160, "c": 32, "ho": 160, "wo": 160, "o": 64, "kh": 1, "kw": 1, "sh": 1, "sw": 1, "groups": 1, "bits_in": 8, "bits_w": 8, "bits_out": 8},
+    {"name": "conv3x3_dense", "op": "Conv", "h": 80, "w": 80, "c": 128, "ho": 80, "wo": 80, "o": 128, "kh": 3, "kw": 3, "sh": 1, "sw": 1, "groups": 1, "bits_in": 8, "bits_w": 8, "bits_out": 8},
+    {"name": "head_16bit", "op": "Conv", "h": 40, "w": 40, "c": 256, "ho": 40, "wo": 40, "o": 256, "kh": 3, "kw": 3, "sh": 1, "sw": 1, "groups": 1, "bits_in": 16, "bits_w": 16, "bits_out": 16},
+    {"name": "nms_post", "op": "NonMaxSuppression", "h": 1, "w": 1, "c": 256, "ho": 1, "wo": 1, "o": 64, "host_only": true}
+  ]
+}

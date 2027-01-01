@@ -1,0 +1,77 @@
+"""acc.py: memory accesses of a compiled context: per ring stores of the writer + fetches of the reader, against the steps of the slowest layer. import and call acc(q, mode, var)"""
+import collections
+def bits(t):
+    """counts per frame of the bits of the third program word"""
+    C=collections.Counter()
+    def f(t,m):
+        for x in t:
+            if x[0]=='l': f(x[2],m*x[1])
+            else:
+                w=x[2][2]
+                for b in (10,11,12,13):
+                    if w>>b&1: C[b]+=m
+    f(t,1); return C
+def acc(s, mode, var):
+    import layers as LY
+    P={}; R=[]; S={}
+    for k in var:
+        x=s.L[k]; I,O=s.bufs(k,mode,var); t,L=LY.ready(x,I,O,*var[k]); P[k]=bits(t); S[k]=LY.steps(t)
+    for a in var:
+        for (k,j),b in zip(s.cons[a], s.ring(a,mode,var)):
+            y=s.net.L[k]
+            if y.op=='output_layer' or k not in P: continue
+            x=s.L[a]; e=4 if x.bits.endswith('a16') else 8; st=x.ho*-(-x.wo//e)*-(-x.o//e)*e; f=P[k][11 if j==0 else 13]; g=a in s.comp; parts=1
+            if g:
+                h=s.comp[a]; w=s.glue[s.L[k].inp[j]] if s.L[k].inp[j] in s.glue else None; n=len(s.parts(k,j)) if w else 1; f=f/max(n,1); parts=n
+            R.append((st+f,st,int(f),a,k,'rows',b['n'],'blocks',b.get('q',b['b']),'S',b['S'],'steps',S[a],S[k],'pieces',parts))
+    return sorted(R,key=lambda r:-r[0]),S
+
+BLK = 4096
+def tight(s, mode, var):
+    """rings with packed rows: [(accesses per frame, writer, reader)], largest first. LAW (RULES 103.240): one 32 KB block serves one access per step. A ring runs full (writer faster) or empty (reader faster), so the two always stand in
+    neighbouring rows, packed rows share a block, and a frame lasts stores + fetches, whatever the size of the ring (2 .. 13 blocks measured: the same). A block for each row takes the limit away (1x1, 80 channels: 1,569 -> 2,041 pictures/s with the same 2 blocks)"""
+    Q = []; A = acc(s, mode, var)[0]; F = collections.Counter()
+    for r in A: F[r[3]] += r[2]
+    for r in A:
+        a, k = r[3], r[4]
+        if a in s.comp or s.L[a].op == "input_layer" or a in getattr(s, "thru", ()): continue
+        b = next(b for (q, j), b in zip(s.cons[a], s.ring(a, mode, var)) if q == k)
+        if b["p"] or b["f"] == "row": continue
+        Q.append((r[0], a, k, r[1] + F[a]))   # last: with the fetches of ALL readers: a word is written into every copy in the same step, so all copies must be free (invres_s_8: 3,214 -> 4,217); an upper bound, readers may fetch in the same step
+    return Q
+def stall(s, mode, var, T=None):
+    """{layer: own steps + 1/2 stores x chance that the block of a reader is busy}. LAW (RULES 103.246): a store that meets a fetch waits, and the program of the writer with it; a layer with time to spare takes that up, the slowest one gets longer.
+    Rows in blocks of their own never meet (unet_s_8: 385,000 -> 365,400 steps, law 389,100; det_s_8 137,277, law 137,739; hard_shuffle_8 124,408, law 125,297)"""
+    A, S = acc(s, mode, var); F = collections.defaultdict(list); w = {}; T = T or max(S.values(), default=1); R = {}
+    for r in A:
+        b = next((b for (q, j), b in zip(s.cons[r[3]], s.ring(r[3], mode, var)) if q == r[4]), None); w[r[3]] = r[1]
+        if b and b["f"] != "row": F[r[3]].append((r[2], max(0, 1 - b["S"] / BLK)))   # the reader follows one row behind: same block for all but one of the BLK / S rows in it
+    for a in S:
+        t = S[a]
+        for _ in range(4):
+            p = 1
+            for f, q in F.get(a, ()): z = min(.6, f / max(T, S[a])); p *= 1 - min(1, .87 * q * z / (1 - z))   # RULES 261: share of the time in one block (derived, chip .751 / .874 for 3/4 / 7/8) x queue z / (1 - z) x .87 (measured)
+            t = S[a] + w.get(a, 0) * (1 - p)
+        R[a] = t
+    return R
+def writes(s, a, mode, var):
+    import layers as LY
+    return all(LY.cost(s.L[k], *s.bufs(k, mode, var), *var[k])[1] is None for k in {a, *(k for k, _ in s.cons[a])} if k in var)
+def room(s, mode, var):
+    """s.apart = writers whose rows get blocks of their own, s.more = {writer: rows more}, for the rings whose accesses take longer than the slowest layer; a copy for every reader must stay within the reach of the output unit (22 blocks)"""
+    T = s.bottleneck[1]; s.more = {}; s.apart = set(); seen = set()
+    late = {a for a, t in stall(s, mode, var).items() if t > T * 1.004}   # nearly the slowest layer and in the way of its readers
+    for c, a, k, c2 in sorted(tight(s, mode, var), key=lambda z: -z[3]):
+        if c2 <= T and a not in late or a in seen: continue
+        seen.add(a); b = s.ring(a, mode, var)[0]; S = b["S"]; r = len(s.cons[a]); up = lambda x: -(-x // BLK)
+        need = max(z["need"] for z in s.ring(a, mode, var))
+        if need * up(S) * r <= (22 if a in late else 16):
+            s.apart.add(a)
+            if writes(s, a, mode, var): continue
+            s.apart.discard(a)
+        if c <= T: seen.discard(a); continue
+        m = up(S and BLK * BLK // S)
+        if up((b["need"] + m) * S) * r <= 22: s.more[a] = m
+def worst(s, mode, var):
+    """slowest ring that still shares blocks; one that got a block more is not counted (its two ends can settle apart)"""
+    return next((z for z in tight(s, mode, var) if z[1] not in s.more), None)
