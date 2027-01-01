@@ -12,6 +12,7 @@ NVCC ?= nvcc
 AR ?= gcc-ar
 BUILD ?= build
 PREFIX ?= $(HOME)/.local
+BIN_PREFIX ?= hailo-
 NATIVE ?= 1
 LTO ?= 1
 USE_CUDA ?= 0
@@ -151,8 +152,8 @@ install: all
 	mkdir -p $(PREFIX)/bin
 	@for f in hvengine ownquant h8roofline cohost h8c; do \
 	  if [ -x "$(BUILD)/$$f" ]; then \
-	    ln -sf "$(abspath $(BUILD)/$$f)" "$(PREFIX)/bin/$$f"; \
-	    echo "Installed $(PREFIX)/bin/$$f -> $(abspath $(BUILD)/$$f)"; \
+	    ln -sf "$(abspath $(BUILD)/$$f)" "$(PREFIX)/bin/$(BIN_PREFIX)$$f"; \
+	    echo "Installed $(PREFIX)/bin/$(BIN_PREFIX)$$f -> $(abspath $(BUILD)/$$f)"; \
 	  fi; \
 	done
 

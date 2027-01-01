@@ -25,17 +25,17 @@ cd hailo8-toolkit
 make -j
 make test
 
-# 2. Full build with C++17 ONNX quantizer + Hailo-8 co-processor (+ optional CUDA sm_52+)
-make ORT=/path/to/onnxruntime-linux-x64-1.18.0 WITH_HAILORT=1 USE_CUDA=1 -j
+# 2. Full build + system install (`~/.local/bin/hailo-*`) with C++17 ONNX quantizer + Hailo-8 co-processor (+ optional CUDA sm_52+)
+make ORT=/path/to/onnxruntime-linux-x64-1.18.0 WITH_HAILORT=1 USE_CUDA=1 -j install
 ```
 
-### Unified CLI (`build/h8c`)
+### Unified CLI (`hailo-h8c`)
 ```bash
-./build/h8c quant   model.onnx model.har --calib calib.npy --mode auto
-./build/h8c compile model.har  model.hef
-./build/h8c sim     plan.hve   in.bin out.bin
-./build/h8c profile model.onnx --cores 16 --batch 4
-./build/h8c cohost  plan.txt   0000:02:00.0 8 64
+hailo-h8c quant   model.onnx model.har --calib calib.npy --mode auto
+hailo-h8c compile model.har  model.hef
+hailo-h8c sim     plan.hve   in.bin out.bin
+hailo-h8c profile model.onnx --cores 16 --batch 4
+hailo-h8c cohost  plan.txt   0000:02:00.0 8 64
 ```
 
 ---
@@ -68,12 +68,12 @@ hailo8-toolkit/
 ```
 
 ### Self-Documenting CLIs (`--help`)
-Every binary and script supports `-h` / `--help` with full usage, file formats, environment flags, and examples so both humans and AI agents can use them directly:
-- `./build/h8c --help` (and `h8c <subcommand> --help`)
-- `./build/hvengine --help`
-- `./build/ownquant --help`
-- `./build/h8roofline --help`
-- `./build/cohost --help`
+Every binary and script supports `-h` / `--help` with full usage, file formats, environment flags, and examples so both humans and AI agents can use them directly (installed with `hailo-` prefix via `make install`):
+- `hailo-h8c --help` (and `hailo-h8c <subcommand> --help`)
+- `hailo-hvengine --help`
+- `hailo-ownquant --help`
+- `hailo-h8roofline --help`
+- `hailo-cohost --help`
 - `python3 tools/cohost_parts.py --help`
 
 ---
