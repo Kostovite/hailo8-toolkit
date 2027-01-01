@@ -1,6 +1,6 @@
 """placer.py (OR-tools env): stdin = {clusters: {c: {nodes: [type], edges: [[a, b]], order: [[sc node ids in layer order]], fix: {node: index}}}, seconds, workers} -> stdout {c: [index]} or {c: null}. Legality tables = probe/place/legal.py"""
-import sys, os, json; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../probe/place"))
-import legal; from ortools.sat.python import cp_model
+import sys, os, json, subprocess
+import place_legal as legal; from ortools.sat.python import cp_model
 def ban(q):
     """blocks that belong to other contexts: banw for own weights (nodes wt), banr for everything else (resident.py)"""
     if not (q.get("banw") or q.get("banr")): return None
@@ -58,7 +58,26 @@ def solve_(q, sec, wk, seed):
     r = alone(placer3.solve, q, sec, wk, seed)
     if r and (r[0] or r[1] != "placement not found in time"): return r
     return alone(placer2.solve, q, sec, wk, seed)
+def _try_cpp(Q):
+    if os.environ.get("OWN_CPP_PLACER", "1") == "0": return None
+    if any("costw" in q for q in Q["clusters"].values()): return None
+    here = os.path.dirname(os.path.abspath(__file__))
+    binp = os.path.realpath(os.path.join(here, "../../../build/h8placer"))
+    if not os.path.exists(binp): return None
+    wpath = os.path.join(here, "wiring_hailo8.json")
+    try:
+        p = subprocess.run([binp, wpath, "--budget-ms", "150"], input=json.dumps(Q), text=True, capture_output=True, timeout=15)
+        if p.returncode != 0: return None
+        R = json.loads(p.stdout)
+        if all(v[0] is not None for v in R.values()): return R
+    except Exception:
+        return None
+    return None
 if __name__ == "__main__":
-    Q = json.load(sys.stdin); C = Q["clusters"]; R = {}; bad = False   # fullest cluster first, nothing more after the first failure
+    Q = json.load(sys.stdin); C = Q["clusters"]; fast = _try_cpp(Q)
+    if fast is not None:
+        print(json.dumps({c: fast[c] for c in sorted(C, key=lambda c: int(c))}))
+        sys.exit(0)
+    R = {}; bad = False   # fullest cluster first, nothing more after the first failure
     for c in sorted(C, key=lambda c: -len(C[c]["nodes"])): R[c] = (None, "skipped") if bad else solve_(C[c], Q.get("seconds", 60), Q.get("workers", 8), Q.get("seed", 1)); bad = bad or R[c][0] is None
     print(json.dumps({c: R[c] for c in sorted(C, key=lambda c: (R[c][1] == "skipped", int(c)))}))

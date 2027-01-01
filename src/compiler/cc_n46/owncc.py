@@ -4,7 +4,9 @@ import access
 import re, sys, os, json, time, math, subprocess, collections, struct, hashlib, threading, concurrent.futures as cf; ARGV = sys.argv[:]; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(HERE, "lay"), HERE]
 import front, layers as LY, numpy as np; from front import Unsupported
 import se, soft, mm, itertools, hefnew, asm, ioblk, io16, legal, part, glue
-OR = os.path.join(HERE, "../../ortools_env/bin/python"); up = lambda a, b: -(-a // b); BLK = 4096; BLK2 = int(os.environ.get("OWN_BLK2", 0))
+OR = os.environ.get("OWN_ORTOOLS_PY") or next((p for p in [os.path.join(HERE, "../../ortools_env/bin/python"), "/mnt/storage/lib_project/models/Hailo_model/hailo_re/ortools_env/bin/python"] if os.path.exists(p)), sys.executable)
+H8PLACER = os.path.realpath(os.path.join(HERE, "../../../build/h8placer"))
+up = lambda a, b: -(-a // b); BLK = 4096; BLK2 = int(os.environ.get("OWN_BLK2", 0))
 PORT = json.load(open(HERE + "/data/ports.json"))
 OLDCR = os.environ.get("OWN_OLDCR") == "1"   # tests: the credit order before 2026-12-25 evening
 CRD = {}   # tests only: credits taken from a connection {(producer, consumer): n}
@@ -530,6 +532,12 @@ class C:
                 if stop.is_set(): return None, "skipped"
                 q = json.dumps(dict(clusters={c: Q[c]}, seconds=seconds, workers=workers, seed=sd)); h = hashlib.blake2b(json.dumps([Q[c], seconds, workers, sd]).encode(), digest_size=16).hexdigest(); t = KEPT.get(h)
                 if t: return tuple(json.loads(t))
+                if os.environ.get("OWN_CPP_PLACER", "1") != "0" and "costw" not in Q[c] and os.path.exists(H8PLACER):
+                    p = live[c] = subprocess.Popen([H8PLACER, HERE + "/wiring_hailo8.json", "--budget-ms", "150"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True); o, _ = p.communicate(q)
+                    if not p.returncode and o.strip():
+                        r = json.loads(o)[str(c)]
+                        if r[0] is not None:
+                            KEPT.put(h, json.dumps(r)); return tuple(r)
                 t = time.time(); p = live[c] = subprocess.Popen(["nice", OR, HERE + "/placer.py"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True); o, e = p.communicate(q)
                 if not p.returncode:
                     r = json.loads(o)[str(c)]

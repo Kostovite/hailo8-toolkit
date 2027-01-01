@@ -39,13 +39,13 @@ KERNEL_SRCS := \
   src/runtime/kernels/dispatch.cpp
 KERNEL_OBJS := $(patsubst src/runtime/kernels/%.cpp,$(BUILD)/obj/kernels/%.o,$(KERNEL_SRCS))
 
-OWNCC_SRCS := $(filter-out src/compiler/cpp/h8roofline.cpp,$(wildcard src/compiler/cpp/*.cpp))
+OWNCC_SRCS := $(filter-out src/compiler/cpp/h8roofline.cpp src/compiler/cpp/placer_fast.cpp,$(wildcard src/compiler/cpp/*.cpp))
 OWNCC_OBJS := $(patsubst src/compiler/cpp/%.cpp,$(BUILD)/obj/compiler/%.o,$(OWNCC_SRCS))
 
 QUANT_SRCS := $(wildcard src/quant/*.cpp)
 QUANT_OBJS := $(patsubst src/quant/%.cpp,$(BUILD)/obj/quant/%.o,$(QUANT_SRCS))
 
-TARGETS := $(BUILD)/hvengine $(BUILD)/libowncc.a $(BUILD)/h8roofline $(BUILD)/test_kernels $(BUILD)/h8c
+TARGETS := $(BUILD)/hvengine $(BUILD)/libowncc.a $(BUILD)/h8roofline $(BUILD)/h8placer $(BUILD)/test_kernels $(BUILD)/h8c
 
 ifneq ($(ORT),)
   TARGETS += $(BUILD)/ownquant
@@ -89,6 +89,10 @@ $(BUILD)/h8roofline: src/compiler/cpp/h8roofline.cpp $(BUILD)/libowncc.a
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -Isrc/compiler/cpp src/compiler/cpp/h8roofline.cpp $(BUILD)/libowncc.a -o $@ -lz
 
+$(BUILD)/h8placer: src/compiler/cpp/placer_fast.cpp $(BUILD)/libowncc.a
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -Isrc/compiler/cpp src/compiler/cpp/placer_fast.cpp $(BUILD)/libowncc.a -o $@ -lz
+
 # 3. Pluggable SIMD kernels (scalar / AVX2 / AVX-512 / ARM NEON)
 $(BUILD)/obj/kernels/%.o: src/runtime/kernels/%.cpp src/runtime/kernels/api.hpp
 	@mkdir -p $(dir $@)
@@ -127,10 +131,10 @@ $(BUILD)/cohost: src/runtime/main.cpp src/runtime/cohost.hpp src/runtime/border.
 	@mkdir -p $(dir $@)
 	$(CXX) $(COHOST_CFLAGS) src/runtime/main.cpp src/runtime/border.cpp $(KERNEL_OBJS) $(CUDA_OBJ) -o $@ $(COHOST_LIBS)
 
-# 6. Unified CLI
-$(BUILD)/h8c: tools/h8c
+# 6. Unified native C++17 CLI (replaces Python wrapper; native ONNX protobuf profiler)
+$(BUILD)/h8c: tools/h8c.cpp src/quant/onnx.cpp $(BUILD)/libowncc.a
 	@mkdir -p $(dir $@)
-	cp $< $@ && chmod +x $@
+	$(CXX) $(CXXFLAGS) -Isrc/quant -Isrc/compiler/cpp tools/h8c.cpp src/quant/onnx.cpp $(BUILD)/libowncc.a -o $@ -lz
 
 # 7. Tests
 $(BUILD)/test_kernels: tests/test_kernels.cpp $(KERNEL_OBJS)
@@ -150,7 +154,7 @@ endif
 
 install: all
 	mkdir -p $(PREFIX)/bin
-	@for f in hvengine ownquant h8roofline cohost h8c; do \
+	@for f in hvengine ownquant h8roofline h8placer cohost h8c; do \
 	  if [ -x "$(BUILD)/$$f" ]; then \
 	    ln -sf "$(abspath $(BUILD)/$$f)" "$(PREFIX)/bin/$(BIN_PREFIX)$$f"; \
 	    echo "Installed $(PREFIX)/bin/$(BIN_PREFIX)$$f -> $(abspath $(BUILD)/$$f)"; \

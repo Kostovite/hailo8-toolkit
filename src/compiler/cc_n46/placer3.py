@@ -1,7 +1,7 @@
 """placer3.py: placement of one cluster as a flow. A layer chooses a SET of subclusters and every chosen subcluster gets its weight blocks from the L3 blocks it reaches, so equal units have no names (no symmetry); a buffer is one variable (its first block).
 solve(q, sec, workers, seed) as in placer.py; None = a form this model does not cover (use placer.py)."""
-import sys, os, json, collections; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../probe/place"))
-import legal; from ortools.sat.python import cp_model
+import sys, os, json, collections
+import place_legal as legal; from ortools.sat.python import cp_model
 NO = "no legal placement"
 def solve(q, sec, wk, seed=1):
     T = q["nodes"]; n = len(T); E = {tuple(e) for e in q["edges"]}; cnt = collections.Counter(T)

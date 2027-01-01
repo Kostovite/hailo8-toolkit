@@ -1,7 +1,7 @@
 """placer2.py: placer.py with a tighter model: a buffer (chain of L3 blocks) is ONE variable, its tables are the intersection over its blocks, the memories do not overlap as intervals; clusters with the most units first, stop at the first failure.
 stdin / stdout as placer.py; clusters after a failure are answered with "skipped"."""
 import sys, os, json; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../probe/place"))
-import legal; from ortools.sat.python import cp_model
+import place_legal as legal; from ortools.sat.python import cp_model
 def solve(q, sec, wk, seed=1):
     M = cp_model.CpModel(); T = q["nodes"]; n = len(T); by = {}; [by.setdefault(t, []).append(i) for i, t in enumerate(T)]
     for t, v in by.items():
