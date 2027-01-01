@@ -8,8 +8,30 @@
 
 #include "engine.hpp"
 
+static void print_help(const char* prog) {
+    std::printf(
+        "hvengine — Bit-exact C++17 Hailo-8 integer arithmetic simulator (OpenMP, zero SDK).\n\n"
+        "USAGE:\n"
+        "  %s PLAN.hve IN.bin OUT.bin [REPEAT]\n"
+        "  %s --help\n\n"
+        "POSITIONAL ARGUMENTS:\n"
+        "  PLAN.hve   Binary integer execution plan exported by src/engine/export_plan.py or ownquant --plan\n"
+        "  IN.bin     Little-endian int32 input samples concatenated sequentially (C x H x W per input)\n"
+        "  OUT.bin    Output file receiving bit-exact int32 results in the same layout\n"
+        "  REPEAT     Optional repeat count for timing (default: 1; prints best ms/sample)\n\n"
+        "ENVIRONMENT:\n"
+        "  HVE_TIME=1       Print per-operation execution time breakdown\n"
+        "  OMP_NUM_THREADS  Control OpenMP thread count\n\n"
+        "EXIT CODES:\n"
+        "  0  Success\n"
+        "  1  Runtime / I/O error\n"
+        "  2  Invalid arguments\n",
+        prog, prog);
+}
+
 int main(int n, char** a) {
-    if (n < 4) { std::fprintf(stderr, "use: hvengine PLAN.hve IN.bin OUT.bin [REPEAT]\n"); return 2; }
+    if (n >= 2 && (std::string(a[1]) == "-h" || std::string(a[1]) == "--help")) { print_help(a[0]); return 0; }
+    if (n < 4) { print_help(a[0]); return 2; }
     try {
         const auto P = hve::Plan::load(a[1]);
         std::ifstream f(a[2], std::ios::binary);

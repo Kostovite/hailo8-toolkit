@@ -9,7 +9,7 @@
 ## Why v2.0?
 
 - **Zero multi-day search**: Replaces Hailo DFC's single-threaded Slotter / CP-SAT search with closed-form silicon equations (**Rules 1–301**): compiles in **seconds** instead of hours/days, and beats stock by **+25% to +34%** on multi-context models (all 8/8 L4 engines unlocked + `op[0]` overlapped DMA pre-fetch).
-- **200 / 200 ONNX operators accounted for**: `976 / 976` (100%) tested operator forms are **`EXACT 1.0`** on real Hailo-8 silicon (`works: 124`, `partly: 23`, `folded: 11`, `host: 42`, `missing: 0`, `untested: 0`, `wrong: 0`).
+- **200 / 200 ONNX operators accounted for**: `976 / 976` (100%) tested operator forms are **`EXACT 1.0`** on real Hailo-8 silicon (`works: 129`, `partly: 18`, `folded: 11`, `host: 42`, `missing: 0`, `untested: 0`, `wrong: 0`).
 - **Modular, portable host kernels**: Clean `KernelTable` backend interface (`src/runtime/kernels/api.hpp`) with bit-exact implementations for **Scalar**, **x86 AVX2**, **x86 AVX-512**, **ARM64 NEON** (Raspberry Pi 5 / Jetson / Apple Silicon / Graviton), and **CUDA `sm_52`+**. Adding SVE, RISC-V RVV, or Vulkan takes one file ([docs/ADDING_A_BACKEND.md](docs/ADDING_A_BACKEND.md)).
 - **26 TOPS Heterogeneous Co-Processing**: Keeps Hailo-8 pinned on high-TOPS 8-bit `Conv 3×3 / 1×1` while offloading slow 16-bit / wire-bound / discontinuous layers onto CPU SIMD or GPU over shared zero-copy DMA memory (`cudaHostRegister` + `vd->dma_map`).
 
@@ -64,9 +64,17 @@ hailo8-toolkit/
 │           └── cuda_sm52.cu    # CUDA sm_52+ (exact chunked int8 SGEMM + 16-lane softmax)
 ├── tools/                      # `h8c` CLI, `cohost_parts.py` partitioner, `bind.py`, `build.py`
 ├── tests/                      # Cross-ISA bit-exactness (`test_kernels`), CUDA parity (`test_cuda`)
-├── docs/                       # Architecture equations, 100% silicon spec, backend porting guide
-└── legacy/                     # Original v1 (DFC 3.33 / QAT / research) scripts preserved intact
+└── docs/                       # Architecture equations, 100% silicon spec, backend porting guide
 ```
+
+### Self-Documenting CLIs (`--help`)
+Every binary and script supports `-h` / `--help` with full usage, file formats, environment flags, and examples so both humans and AI agents can use them directly:
+- `./build/h8c --help` (and `h8c <subcommand> --help`)
+- `./build/hvengine --help`
+- `./build/ownquant --help`
+- `./build/h8roofline --help`
+- `./build/cohost --help`
+- `python3 tools/cohost_parts.py --help`
 
 ---
 

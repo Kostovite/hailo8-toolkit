@@ -1,12 +1,44 @@
 #!/usr/bin/env python3
 """h8c: unified CLI for hailo8-toolkit v2.0 (zero Hailo SDK).
 
-Subcommands:
-  h8c quant   NET.onnx OUT.har [ownquant args...]    # C++17 ONNX rewriter + quantizer
-  h8c compile IN.har OUT.hef [owncc args...]         # Closed-form Rules 1-301 compiler (cc_n46)
-  h8c sim     PLAN.hve IN.bin OUT.bin [REPEAT]       # C++17 bit-exact Hailo-8 simulator
-  h8c profile MODEL.onnx|PROFILE.json [options]      # Closed-form 26 TOPS spatial-dataflow roofline
-  h8c cohost  PLAN.txt PCI_ADDR BATCH FRAMES [...]   # Zero-copy Hailo-8 + CPU SIMD + CUDA runner
+USAGE:
+  h8c <command> [args...]
+  h8c <command> --help
+
+COMMANDS:
+  quant    NET.onnx OUT.har [options]
+           C++17 ONNX rewriter + 8-bit/16-bit/2-table quantizer (`build/ownquant`).
+           Supports --calib IMAGES.npy, --bits 8|16, --mode speed|balanced|accuracy|auto,
+           --forms direct|lower|fine|atoms|free|auto, --parts N|auto.
+
+  compile  IN.har OUT.hef [options]
+           Zero-search closed-form Hailo-8 compiler (`src/compiler/cc_n46/owncc.py`, Rules 1-301).
+           Enables all 8/8 L4 engines (OWN_L4P=1), op[0] overlapped DMA pre-fetch (OWN_PREFETCH=1),
+           resident weights (OWN_STAY=1), and multi-lane 16-bit DW/1x1 writers by default.
+
+  sim      PLAN.hve IN.bin OUT.bin [REPEAT]
+           Bit-exact Hailo-8 C++17 integer simulator (`build/hvengine`, OpenMP).
+           Set HVE_TIME=1 to print per-layer execution time.
+
+  profile  MODEL.onnx|PROFILE.json [--cores N] [--batch B] [--ctx C] [--no-gpu]
+           Closed-form 26.2 TOPS spatial-dataflow analyzer & co-processing cut solver (`build/h8roofline`).
+           Reports per-layer GMACs, Hailo-8 vs AVX-512 vs CUDA sm_52 times, utilization %, bottleneck
+           type (compute | wire | dw_sparse | bit16_quad | non_mac), and optimal pipelined cut.
+
+  cohost   PLAN.txt PCI_ADDR BATCH FRAMES [--in RAW] [--out RAW] [--slots N] [--one]
+           Zero-copy heterogeneous pipeline runner (`build/cohost`): overlaps Hailo-8 PCIe DMA,
+           CPU SIMD (AVX2 / AVX-512 / ARM NEON), and CUDA (sm_52+) compute stages on shared memory.
+
+EXAMPLES:
+  h8c quant   model.onnx model.har --calib calib.npy --mode auto
+  h8c compile model.har  model.hef
+  h8c profile model.onnx --cores 16 --batch 4
+  h8c cohost  plan.txt   0000:02:00.0 8 64 --in in.raw --out out.raw
+
+EXIT CODES:
+  0  Success
+  1  Invalid arguments / missing binary (run `make` first)
+  2+ Underlying tool error
 """
 import json, os, subprocess, sys, tempfile
 
@@ -77,7 +109,7 @@ def _profile_onnx(onnx_path, extra_args):
 
 def main():
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
-        print(__doc__)
+        print(__doc__.strip())
         return 0
     cmd, rest = sys.argv[1], sys.argv[2:]
     if cmd == "quant":
@@ -87,6 +119,20 @@ def main():
     if cmd == "cohost":
         return subprocess.call([_bin("cohost")] + rest)
     if cmd == "compile":
+        if not rest or rest[0] in ("-h", "--help"):
+            print(
+                "Usage: h8c compile IN.har OUT.hef [owncc args...]\n\n"
+                "Compiles a quantized .har model into a Hailo-8 .hef binary using the\n"
+                "closed-form Rules 1-301 compiler (src/compiler/cc_n46/owncc.py).\n\n"
+                "Default environment flags (override in shell if needed):\n"
+                "  OWN_L4P=1       Unlock all 8/8 L4 SRAM portal engines across contexts\n"
+                "  OWN_PREFETCH=1  Overlap next-context DMA config pre-fetch in op[0]\n"
+                "  OWN_STAY=1      Keep unchanged weight blocks resident across contexts\n"
+                "  OWN_LANE16=1    Multi-lane (L=4/L=2) 16-bit depthwise & 1x1 writers\n"
+                "  OWN_C1=1        Closed-form 1x1 conv generator\n"
+                "  OWN_CR1=1       Closed-form general kxk conv generator\n"
+            )
+            return 0
         env = os.environ.copy()
         for k, v in [("OWN_LANE16", "1"), ("OWN_C1", "1"), ("OWN_CR1", "1"),
                      ("OWN_IA2_COL", "1"), ("OWN_WCOL_S2", "1"), ("OWN_L4P", "1"),
@@ -95,12 +141,12 @@ def main():
         cc = os.path.join(ROOT, "src", "compiler", "cc_n46", "owncc.py")
         return subprocess.call([sys.executable, cc, "compile"] + rest, env=env)
     if cmd == "profile":
-        if not rest:
-            sys.exit("Usage: h8c profile MODEL.onnx|PROFILE.json [--cores 16] [--batch 4] [--ctx 1] [--no-gpu]")
+        if not rest or rest[0] in ("-h", "--help"):
+            return subprocess.call([_bin("h8roofline"), "--help"])
         if rest[0].endswith(".onnx"):
             return _profile_onnx(rest[0], rest[1:])
         return subprocess.call([_bin("h8roofline")] + rest)
-    sys.exit(f"h8c: unknown subcommand '{cmd}' (use quant|compile|sim|profile|cohost)")
+    sys.exit(f"h8c: unknown subcommand '{cmd}' (use quant|compile|sim|profile|cohost; see `h8c --help`)")
 
 if __name__ == "__main__":
     sys.exit(main())

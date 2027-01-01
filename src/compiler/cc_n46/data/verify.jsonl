@@ -1,0 +1,874 @@
+{"name": "/dev/shm/hailo_owncc/n/n1/q.har", "error": "load(har); c = owncc.C(net); info = c.compile(f, **kw)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/front.py\", line 17, in load\n    x = L_(name=nm, full=k, op=op, h=I[0][1], w=I[0][2], c=I[0][3], ho=O[0][1], wo=O[0][2], o=O[0][3], k=ks[0], kw=ks[1], s=st[1], sw=st[2], inp=[sh(a) for a in v[\"input\"]], out=[sh(a) for a in v[\"output\"]], cs=[a[3] for a in I], P=P.get(nm, {}), act=p.get(\"activation\"), orig=(v.get(\"original_names\") or [nm])[-1], pad=p.get(\"padding\"), qp=v.get(\"quantization_params\", {}), prm=p)\nTypeError: L_.__init__() got multiple values for argument 's'\n"}
+{"name": "/dev/shm/hailo_owncc/n/n2/q.har", "error": "load(har); c = owncc.C(net); info = c.compile(f, **kw)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/front.py\", line 17, in load\n    x = L_(name=nm, full=k, op=op, h=I[0][1], w=I[0][2], c=I[0][3], ho=O[0][1], wo=O[0][2], o=O[0][3], k=ks[0], kw=ks[1], s=st[1], sw=st[2], inp=[sh(a) for a in v[\"input\"]], out=[sh(a) for a in v[\"output\"]], cs=[a[3] for a in I], P=P.get(nm, {}), act=p.get(\"activation\"), orig=(v.get(\"original_names\") or [nm])[-1], pad=p.get(\"padding\"), qp=v.get(\"quantization_params\", {}), prm=p)\nTypeError: L_.__init__() got multiple values for argument 's'\n"}
+{"name": "/dev/shm/hailo_owncc/n/n3/q.har", "error": "load(har); c = owncc.C(net); info = c.compile(f, **kw)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/front.py\", line 17, in load\n    x = L_(name=nm, full=k, op=op, h=I[0][1], w=I[0][2], c=I[0][3], ho=O[0][1], wo=O[0][2], o=O[0][3], k=ks[0], kw=ks[1], s=st[1], sw=st[2], inp=[sh(a) for a in v[\"input\"]], out=[sh(a) for a in v[\"output\"]], cs=[a[3] for a in I], P=P.get(nm, {}), act=p.get(\"activation\"), orig=(v.get(\"original_names\") or [nm])[-1], pad=p.get(\"padding\"), qp=v.get(\"quantization_params\", {}), prm=p)\nTypeError: L_.__init__() got multiple values for argument 's'\n"}
+{"name": "/dev/shm/hailo_owncc/n/n4/q.har", "error": "load(har); c = owncc.C(net); info = c.compile(f, **kw)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/front.py\", line 17, in load\n    x = L_(name=nm, full=k, op=op, h=I[0][1], w=I[0][2], c=I[0][3], ho=O[0][1], wo=O[0][2], o=O[0][3], k=ks[0], kw=ks[1], s=st[1], sw=st[2], inp=[sh(a) for a in v[\"input\"]], out=[sh(a) for a in v[\"output\"]], cs=[a[3] for a in I], P=P.get(nm, {}), act=p.get(\"activation\"), orig=(v.get(\"original_names\") or [nm])[-1], pad=p.get(\"padding\"), qp=v.get(\"quantization_params\", {}), prm=p)\nTypeError: L_.__init__() got multiple values for argument 's'\n"}
+{"name": "n1", "refused": "layer conv1 (conv 1x1 stride 1, 22x30x5 -> 19): 'program class'"}
+{"name": "n2", "refused": "layer conv1 (conv 3x3 stride 1, 26x38x3 -> 21): 'pz'"}
+{"name": "n3", "refused": "layer conv1 (conv 3x3 stride 2, 40x52x3 -> 20): 'pz'"}
+{"name": "n4", "refused": "layer conv1 (conv 1x1 stride 1, 28x28x24 -> 72): 'program class'"}
+{"name": "/dev/shm/hailo_owncc/n/n1/q.har", "error": "\", line 59, in options\n    I, O = s.bufs(k, mode, {**var, k: (n, v)}); w = LY.known(x, I, O, n, v)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/layers.py\", line 28, in known\n    try: ML.predict(cont.lib(*f), spec(x, I, O, n, v)); return None\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/layers.py\", line 8, in spec\n    def spec(x, I, O, n, v): return cont.spec(dict(quant(x), h=x.h, w=x.w, c=x.c, ho=x.ho, wo=x.wo, o=x.o, nsc=n), [dict(b) for b in I], [dict(b) for b in O], v, x.k)\nTypeError: spec() missing 1 required positional argument: 'P'\n"}
+{"name": "/dev/shm/hailo_owncc/n/n2/q.har", "error": "\", line 59, in options\n    I, O = s.bufs(k, mode, {**var, k: (n, v)}); w = LY.known(x, I, O, n, v)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/layers.py\", line 28, in known\n    try: ML.predict(cont.lib(*f), spec(x, I, O, n, v)); return None\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/layers.py\", line 8, in spec\n    def spec(x, I, O, n, v): return cont.spec(dict(quant(x), h=x.h, w=x.w, c=x.c, ho=x.ho, wo=x.wo, o=x.o, nsc=n), [dict(b) for b in I], [dict(b) for b in O], v, x.k)\nTypeError: spec() missing 1 required positional argument: 'P'\n"}
+{"name": "/dev/shm/hailo_owncc/n/n3/q.har", "error": "\", line 59, in options\n    I, O = s.bufs(k, mode, {**var, k: (n, v)}); w = LY.known(x, I, O, n, v)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/layers.py\", line 28, in known\n    try: ML.predict(cont.lib(*f), spec(x, I, O, n, v)); return None\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/layers.py\", line 8, in spec\n    def spec(x, I, O, n, v): return cont.spec(dict(quant(x), h=x.h, w=x.w, c=x.c, ho=x.ho, wo=x.wo, o=x.o, nsc=n), [dict(b) for b in I], [dict(b) for b in O], v, x.k)\nTypeError: spec() missing 1 required positional argument: 'P'\n"}
+{"name": "/dev/shm/hailo_owncc/n/n4/q.har", "error": "\", line 59, in options\n    I, O = s.bufs(k, mode, {**var, k: (n, v)}); w = LY.known(x, I, O, n, v)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/layers.py\", line 28, in known\n    try: ML.predict(cont.lib(*f), spec(x, I, O, n, v)); return None\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/layers.py\", line 8, in spec\n    def spec(x, I, O, n, v): return cont.spec(dict(quant(x), h=x.h, w=x.w, c=x.c, ho=x.ho, wo=x.wo, o=x.o, nsc=n), [dict(b) for b in I], [dict(b) for b in O], v, x.k)\nTypeError: spec() missing 1 required positional argument: 'P'\n"}
+{"name": "n1", "layers": 3, "clusters": 1, "sc": 3, "bottleneck": ["conv2", 6688], "est_fps": 59809, "t_choose": 0.0, "t_place": 1.1, "t_all": 1.2, "var": {"conv1": [[1, ["r1", 3, 0]], [false, "cons"]], "conv2": [[1, ["r1", 4, 0]], [false, "cons"]], "conv3": [[1, ["r1", 2, 0]], [false, "cons"]]}, "exact": "HailoRTStatusException('2')", "distinct": [201], "control": "HailoRTStatusException('2')"}
+{"name": "n2", "refused": "layer conv1 (conv 3x3 stride 1, 26x38x3 -> 21): 'program class'"}
+{"name": "n3", "refused": "layer conv3 (conv 3x3 stride 2, 20x26x36 -> 30): 'program class'"}
+{"name": "n4", "refused": "layer conv1 (conv 1x1 stride 1, 28x28x24 -> 72): 'program class'"}
+{"name": "n1", "layers": 3, "clusters": 1, "sc": 3, "bottleneck": ["conv2", 6688], "est_fps": 59809, "t_choose": 0.0, "t_place": 1.6, "t_all": 1.7, "var": {"conv1": [[1, ["r1", 3, 0]], [false, "cons"]], "conv2": [[1, ["r1", 4, 0]], [false, "cons"]], "conv3": [[1, ["r1", 2, 0]], [false, "cons"]]}, "exact": "HailoRTStatusException('2')", "distinct": [201], "control": "HailoRTStatusException('2')"}
+{"name": "n1", "layers": 3, "clusters": 1, "sc": 3, "bottleneck": ["conv2", 6688], "est_fps": 59809, "t_choose": 0.0, "t_place": 1.3, "t_all": 1.4, "exact": [1.0], "distinct": [201], "control": [0.39359]}
+{"name": "n2", "refused": "layer conv1 (conv 3x3 stride 1, 26x38x3 -> 21): 'program class'"}
+{"name": "n3", "refused": "layer conv3 (conv 3x3 stride 2, 20x26x36 -> 30): 'program class'"}
+{"name": "n4", "refused": "layer conv1 (conv 1x1 stride 1, 28x28x24 -> 72): 'program class'"}
+{"name": "n4", "layers": 2, "clusters": 1, "sc": 2, "bottleneck": ["conv2", 40320], "est_fps": 9921, "t_choose": 0.0, "t_place": 1.2, "t_all": 1.4, "exact": [1.0], "distinct": [196], "control": [0.37048]}
+{"name": "n5", "refused": "layer dw1 (dw 3x3 stride 1, 26x36x24 -> 24): 'program class'"}
+{"name": "n6", "refused": "layer maxpool1 (maxpool 2x2 stride 2, 24x44x30 -> 30): 'ambiguous counter'"}
+{"name": "n7", "refused": "layer conv1 (conv 3x3 stride 1, 18x56x3 -> 16): 'program class'"}
+{"name": "n2", "refused": "layer conv1 (conv 3x3 stride 1, 26x38x3 -> 21): 'program class'"}
+{"name": "n3", "refused": "layer conv3 (conv 3x3 stride 2, 20x26x36 -> 30): 'program class'"}
+{"name": "n5", "refused": "layer dw1 (dw 3x3 stride 1, 26x36x24 -> 24): 'program class'"}
+{"name": "n6", "refused": "layer maxpool1 (maxpool 2x2 stride 2, 24x44x30 -> 30): 'ambiguous counter'"}
+{"name": "n7", "layers": 4, "clusters": 1, "sc": 5, "bottleneck": ["conv3", 72576], "est_fps": 5511, "t_choose": 0.2, "t_place": 1.0, "t_all": 1.2, "exact": [0.268514], "distinct": [182], "control": [0.275105]}
+{"name": "n2", "refused": "layer conv1 (conv 3x3 stride 1, 26x38x3 -> 21): 'program class'"}
+{"name": "n3", "refused": "layer conv3 (conv 3x3 stride 2, 20x26x36 -> 30): 'program class'"}
+{"name": "f1", "layers": 2, "clusters": 1, "sc": 2, "bottleneck": ["conv2", 8064], "est_fps": 49603, "t_choose": 0.2, "t_place": 1.1, "t_all": 1.3, "var": {"conv1": [[1, ["r1", 2, 0]], [false, "cons"]], "conv2": [[1, ["r1", 4, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [193]}
+{"name": "f2", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 72576], "est_fps": 5511, "t_choose": 0.1, "t_place": 1.1, "t_all": 1.2, "var": {"conv1": [[1, ["r1", 4, 0]], [false, "cons"]], "conv2": [[2, ["col", 2, 0]], [false, "cons"]], "conv3": [[1, ["r1", 5, 0]], [false, "cons"]]}, "exact": [0.407763], "distinct": [155]}
+{"name": "f3", "layers": 2, "clusters": 1, "sc": 2, "bottleneck": ["conv2", 69120], "est_fps": 5787, "t_choose": 0.1, "t_place": 0.8, "t_all": 0.8, "var": {"conv1": [[1, ["r1", 4, 0]], [false, "cons"]], "conv2": [[1, ["r1", 3, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [183]}
+{"name": "f4", "layers": 3, "clusters": 1, "sc": 3, "bottleneck": ["dw1", 23040], "est_fps": 17361, "t_choose": 0.0, "t_place": 0.9, "t_all": 1.0, "var": {"conv1": [[1, ["r1", 2, 0]], [false, "cons"]], "dw1": [[1, ["r1", 1, 0]], [false, "cons"]], "conv2": [[1, ["r1", 3, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [150]}
+{"name": "f5", "layers": 3, "clusters": 1, "sc": 3, "bottleneck": ["conv1", 3072], "est_fps": 130208, "t_choose": 0.0, "t_place": 1.2, "t_all": 1.3, "var": {"conv1": [[1, ["r1", 2, 0]], [false, "cons"]], "maxpool1": [[1, ["x", 1, 0]], [false, "cons"]], "conv2": [[1, ["r1", 3, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [174]}
+{"name": "f6", "layers": 4, "clusters": 1, "sc": 4, "bottleneck": ["conv3", 27648], "est_fps": 14468, "t_choose": 0.1, "t_place": 1.5, "t_all": 1.6, "var": {"conv1": [[1, ["r1", 2, 0]], [false, "cons"]], "conv2": [[1, ["r1", 4, 0]], [false, "cons"]], "concat1": [[1, ["x", 1, 0]], [false, "cons"]], "conv3": [[1, ["r1", 3, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [176]}
+{"name": "f7", "layers": 3, "clusters": 1, "sc": 6, "bottleneck": ["conv2", 6912], "est_fps": 57870, "t_choose": 0.1, "t_place": 1.6, "t_all": 1.7, "var": {"conv1": [[1, ["r1", 2, 0]], [false, "cons"]], "conv2": [[4, ["r1", 1, 0]], [false, "cons"]], "conv3": [[1, ["r1", 3, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [193]}
+{"name": "f2", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 72576], "est_fps": 5511, "t_choose": 0.2, "t_place": 1.5, "t_all": 1.7, "exact": [1.0], "distinct": [155], "control": [0.946156]}
+{"name": "n7", "layers": 4, "clusters": 1, "sc": 5, "bottleneck": ["conv3", 72576], "est_fps": 5511, "t_choose": 0.1, "t_place": 1.9, "t_all": 2.1, "exact": [1.0], "distinct": [182], "control": [0.358371]}
+{"name": "bott_s_8", "refused": "cluster 0: 22 LAYER units needed, a cluster has 16"}
+{"name": "plain_s_8", "layers": 6, "clusters": 1, "sc": 12, "bottleneck": ["conv3", 225792], "est_fps": 1772, "t_choose": 0.2, "t_place": 2.0, "t_all": 2.3, "exact": [0.00564], "distinct": [205], "control": [0.0057]}
+{"name": "g1", "layers": 1, "clusters": 1, "sc": 1, "bottleneck": ["conv1", 84672], "est_fps": 4724, "t_choose": 0.1, "t_place": 1.0, "t_all": 1.1, "var": {"conv1": [[1, ["r1", 2, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [181]}
+{"name": "g2", "layers": 1, "clusters": 1, "sc": 4, "bottleneck": ["conv1", 56448], "est_fps": 7086, "t_choose": 0.0, "t_place": 1.0, "t_all": 1.1, "var": {"conv1": [[4, ["r1", 1, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [177]}
+{"name": "g3", "layers": 1, "clusters": 1, "sc": 3, "bottleneck": ["conv1", 225792], "est_fps": 1772, "t_choose": 0.1, "t_place": 1.0, "t_all": 1.1, "var": {"conv1": [[3, ["col", 2, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [194]}
+{"name": "g4", "layers": 1, "clusters": 1, "sc": 6, "bottleneck": ["conv1", 32256], "est_fps": 12401, "t_choose": 0.0, "t_place": 1.1, "t_all": 1.1, "var": {"conv1": [[6, ["r1", 1, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [194]}
+{"name": "g5", "layers": 1, "clusters": 1, "sc": 2, "bottleneck": ["conv1", 145152], "est_fps": 2756, "t_choose": 0.0, "t_place": 0.9, "t_all": 1.0, "var": {"conv1": [[2, ["col", 3, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [190]}
+{"name": "ps2", "layers": 2, "clusters": 1, "sc": 5, "bottleneck": ["conv1", 84672], "est_fps": 4724, "t_choose": 0.2, "t_place": 1.0, "t_all": 1.2, "var": {"conv1": [[1, ["r1", 2, 0]], [false, "cons"]], "conv2": [[4, ["r1", 1, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [205]}
+{"name": "ps3", "layers": 3, "clusters": 1, "sc": 6, "bottleneck": ["conv3", 225792], "est_fps": 1772, "t_choose": 0.2, "t_place": 1.3, "t_all": 1.5, "var": {"conv1": [[1, ["r1", 2, 0]], [false, "cons"]], "conv2": [[2, ["r1", 2, 0]], [false, "cons"]], "conv3": [[3, ["col", 2, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [226]}
+{"name": "/dev/shm/hailo_owncc/n/ps4/q.har", "error": "items()}; eng = {}\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/../verify/hailo_verify/core.py\", line 156, in get_model\n    capture.child(\"capture\", har, {k: v[:1] for k, v in inputs.items()}, part)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/../verify/hailo_verify/capture.py\", line 384, in child\n    raise RuntimeError(f\"reading {os.path.basename(har)} with the compiler's simulator failed: {why}\")\nRuntimeError: reading q.har with the compiler's simulator failed:   \u2022 kwargs={'cache_config': 'None'}. Please check the model and input data.\n"}
+{"name": "/dev/shm/hailo_owncc/n/ps5/q.har", "error": "items()}; eng = {}\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/../verify/hailo_verify/core.py\", line 156, in get_model\n    capture.child(\"capture\", har, {k: v[:1] for k, v in inputs.items()}, part)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/../verify/hailo_verify/capture.py\", line 384, in child\n    raise RuntimeError(f\"reading {os.path.basename(har)} with the compiler's simulator failed: {why}\")\nRuntimeError: reading q.har with the compiler's simulator failed:   \u2022 kwargs={'cache_config': 'None'}. Please check the model and input data.\n"}
+{"name": "g6", "layers": 1, "clusters": 1, "sc": 1, "bottleneck": ["conv1", 28672], "est_fps": 13951, "t_choose": 0.0, "t_place": 0.9, "t_all": 1.0, "var": {"conv1": [[1, ["r1", 4, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [189]}
+{"name": "g7", "layers": 2, "clusters": 1, "sc": 4, "bottleneck": ["conv1", 193536], "est_fps": 2067, "t_choose": 0.1, "t_place": 1.3, "t_all": 1.4, "var": {"conv1": [[3, ["col", 3, 0]], [false, "cons"]], "conv2": [[1, ["r1", 4, 0]], [false, "cons"]]}, "exact": [0.004933], "distinct": [181]}
+{"name": "g8", "layers": 3, "clusters": 1, "sc": 8, "bottleneck": ["conv1", 225792], "est_fps": 1772, "t_choose": 0.1, "t_place": 1.9, "t_all": 2.0, "var": {"conv1": [[3, ["col", 2, 0]], [false, "cons"]], "conv2": [[2, ["r1", 4, 0]], [false, "cons"]], "conv3": [[3, ["col", 3, 0]], [false, "cons"]]}, "exact": [0.292241], "distinct": [203]}
+{"name": "k1", "layers": 1, "clusters": 1, "sc": 3, "bottleneck": ["conv1", 96768], "est_fps": 4134, "t_choose": 0.1, "t_place": 1.1, "t_all": 1.3, "var": {"conv1": [[3, ["col", 3, 0]], [false, "cons"]]}, "exact": [0.233438], "distinct": [202]}
+{"name": "k2", "layers": 1, "clusters": 1, "sc": 4, "bottleneck": ["conv1", 40320], "est_fps": 9921, "t_choose": 0.1, "t_place": 1.1, "t_all": 1.2, "var": {"conv1": [[4, ["col", 2, 0]], [false, "cons"]]}, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [180]}
+{"name": "k3", "layers": 1, "clusters": 1, "sc": 4, "bottleneck": ["conv1", 48384], "est_fps": 8267, "t_choose": 0.1, "t_place": 1.0, "t_all": 1.1, "var": {"conv1": [[4, ["col", 2, 0]], [false, "cons"]]}, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [214]}
+{"name": "k4", "layers": 1, "clusters": 1, "sc": 4, "bottleneck": ["conv1", 56448], "est_fps": 7086, "t_choose": 0.1, "t_place": 0.8, "t_all": 0.9, "var": {"conv1": [[4, ["col", 2, 0]], [false, "cons"]]}, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [190]}
+{"name": "k5", "layers": 1, "clusters": 1, "sc": 3, "bottleneck": ["conv1", 80640], "est_fps": 4960, "t_choose": 0.0, "t_place": 1.4, "t_all": 1.5, "var": {"conv1": [[3, ["col", 2, 0]], [false, "cons"]]}, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [193]}
+{"name": "f3", "layers": 2, "clusters": 1, "sc": 7, "bottleneck": ["conv2", 23040], "est_fps": 17361, "t_choose": 0.2, "t_place": 1.4, "t_all": 1.6, "exact": [1.0], "distinct": [183]}
+{"name": "g7", "layers": 2, "clusters": 1, "sc": 5, "bottleneck": ["conv1", 129024], "est_fps": 3100, "t_choose": 0.0, "t_place": 1.2, "t_all": 1.3, "exact": [1.0], "distinct": [181]}
+{"name": "g8", "refused": "layer conv2 (conv 3x3 stride 2, 56x56x32 -> 64): 'program class'"}
+{"name": "k1", "layers": 1, "clusters": 1, "sc": 4, "bottleneck": ["conv1", 64512], "est_fps": 6200, "t_choose": 0.0, "t_place": 1.0, "t_all": 1.1, "exact": [1.0], "distinct": [202]}
+{"name": "k3", "layers": 1, "clusters": 1, "sc": 4, "bottleneck": ["conv1", 48384], "est_fps": 8267, "t_choose": 0.1, "t_place": 0.8, "t_all": 1.0, "exact": [1.0], "distinct": [214]}
+{"name": "plain_s_8", "refused": "layer conv1 (conv 3x3 stride 2, 224x224x3 -> 16): 'program class'"}
+{"name": "n1", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv3", 4752], "est_fps": 84175, "t_choose": 0.1, "t_place": 0.9, "t_all": 1.0, "exact": [0.316638], "distinct": [201], "control": [0.31451]}
+{"name": "n4", "layers": 2, "clusters": 1, "sc": 2, "bottleneck": ["conv2", 40320], "est_fps": 9921, "t_choose": 0.1, "t_place": 0.8, "t_all": 0.8, "exact": [0.205453], "distinct": [196], "control": [0.218941]}
+{"name": "n7", "layers": 4, "clusters": 1, "sc": 5, "bottleneck": ["conv3", 72576], "est_fps": 5511, "t_choose": 0.1, "t_place": 1.0, "t_all": 1.1, "exact": [0.217485], "distinct": [182], "control": [0.21307]}
+{"name": "f1", "layers": 2, "clusters": 1, "sc": 3, "bottleneck": ["conv1", 6804], "est_fps": 58789, "t_choose": 0.1, "t_place": 1.0, "t_all": 1.1, "exact": [0.158265], "distinct": [193], "control": [0.180091]}
+{"name": "f2", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 72576], "est_fps": 5511, "t_choose": 0.1, "t_place": 0.9, "t_all": 1.0, "exact": [0.379477], "distinct": [155], "control": [0.370176]}
+{"name": "f3", "layers": 2, "clusters": 1, "sc": 5, "bottleneck": ["conv1", 23040], "est_fps": 17361, "t_choose": 0.1, "t_place": 0.9, "t_all": 1.0, "exact": [0.149561], "distinct": [183], "control": [0.148812]}
+{"name": "f5", "layers": 3, "clusters": 1, "sc": 3, "bottleneck": ["conv1", 3072], "est_fps": 130208, "t_choose": 0.1, "t_place": 0.9, "t_all": 1.0, "exact": [0.137641], "distinct": [174], "control": [0.134793]}
+{"name": "g1", "layers": 1, "clusters": 1, "sc": 1, "bottleneck": ["conv1", 84672], "est_fps": 4724, "t_choose": 0.1, "t_place": 0.9, "t_all": 1.0, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [181], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "g3", "layers": 1, "clusters": 1, "sc": 2, "bottleneck": ["conv1", 225792], "est_fps": 1772, "t_choose": 0.0, "t_place": 0.7, "t_all": 0.8, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [194], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "n1", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv3", 4752], "est_fps": 84175, "t_choose": 0.1, "t_place": 1.0, "t_all": 1.1, "exact": [0.346737], "distinct": [201], "control": [0.344406]}
+{"name": "n4", "layers": 2, "clusters": 1, "sc": 2, "bottleneck": ["conv2", 40320], "est_fps": 9921, "t_choose": 0.1, "t_place": 0.7, "t_all": 0.8, "exact": [0.206617], "distinct": [196], "control": [0.217746]}
+{"name": "n7", "layers": 4, "clusters": 1, "sc": 6, "bottleneck": ["conv3", 36288], "est_fps": 11023, "t_choose": 0.4, "t_place": 1.4, "t_all": 1.8, "exact": [0.261217], "distinct": [182], "control": [0.225639]}
+{"name": "f1", "layers": 2, "clusters": 1, "sc": 3, "bottleneck": ["conv1", 6804], "est_fps": 58789, "t_choose": 0.1, "t_place": 0.9, "t_all": 1.0, "exact": [0.183245], "distinct": [193], "control": [0.195677]}
+{"name": "f2", "layers": 3, "clusters": 1, "sc": 5, "bottleneck": ["conv2", 36288], "est_fps": 11023, "t_choose": 0.1, "t_place": 1.1, "t_all": 1.2, "exact": [0.351513], "distinct": [155], "control": [0.344252]}
+{"name": "f3", "layers": 2, "clusters": 1, "sc": 7, "bottleneck": ["conv2", 23040], "est_fps": 17361, "t_choose": 0.1, "t_place": 1.3, "t_all": 1.4, "exact": [0.100684], "distinct": [183], "control": [0.123438]}
+{"name": "f5", "layers": 3, "clusters": 1, "sc": 3, "bottleneck": ["conv1", 3072], "est_fps": 130208, "t_choose": 0.1, "t_place": 1.0, "t_all": 1.0, "exact": [0.14955], "distinct": [174], "control": [0.151015]}
+{"name": "g1", "layers": 1, "clusters": 1, "sc": 1, "bottleneck": ["conv1", 84672], "est_fps": 4724, "t_choose": 0.1, "t_place": 0.8, "t_all": 0.9, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [181], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "g3", "layers": 1, "clusters": 1, "sc": 4, "bottleneck": ["conv1", 112896], "est_fps": 3543, "t_choose": 0.0, "t_place": 1.0, "t_all": 1.0, "exact": [0.20964], "distinct": [194], "control": [0.20531]}
+{"name": "n1", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv3", 4752], "est_fps": 84175, "t_choose": 0.1, "t_place": 1.0, "t_all": 1.2, "exact": [0.346737], "distinct": [201], "control": [0.344406]}
+{"name": "n4", "layers": 2, "clusters": 1, "sc": 2, "bottleneck": ["conv2", 40320], "est_fps": 9921, "t_choose": 0.1, "t_place": 0.7, "t_all": 0.8, "exact": [0.206617], "distinct": [196], "control": [0.217746]}
+{"name": "n7", "layers": 4, "clusters": 1, "sc": 6, "bottleneck": ["conv3", 36288], "est_fps": 11023, "t_choose": 0.4, "t_place": 1.3, "t_all": 1.8, "exact": [0.261564], "distinct": [182], "control": [0.261502]}
+{"name": "f1", "layers": 2, "clusters": 1, "sc": 3, "bottleneck": ["conv1", 6804], "est_fps": 58789, "t_choose": 0.1, "t_place": 0.9, "t_all": 1.1, "exact": [0.195235], "distinct": [193], "control": [0.19453]}
+{"name": "f2", "layers": 3, "clusters": 1, "sc": 5, "bottleneck": ["conv2", 36288], "est_fps": 11023, "t_choose": 0.1, "t_place": 1.2, "t_all": 1.3, "exact": [0.351513], "distinct": [155], "control": [0.344252]}
+{"name": "f3", "layers": 2, "clusters": 1, "sc": 7, "bottleneck": ["conv2", 23040], "est_fps": 17361, "t_choose": 0.1, "t_place": 1.2, "t_all": 1.3, "exact": [0.12054], "distinct": [183], "control": [0.122021]}
+{"name": "n1", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv3", 4752], "est_fps": 84175, "t_choose": 0.1, "t_place": 0.8, "t_all": 0.9, "exact": [1.0], "distinct": [201], "control": [0.646387]}
+{"name": "n4", "layers": 2, "clusters": 1, "sc": 2, "bottleneck": ["conv2", 40320], "est_fps": 9921, "t_choose": 0.1, "t_place": 0.7, "t_all": 0.8, "exact": [1.0], "distinct": [196], "control": [0.37048]}
+{"name": "/dev/shm/hailo_owncc/n/n7/q.har", "error": " L[0xcc] = lab + [0] * (len(L[0xcc]) - len(lab)); q = dict(L=L, PROG=p)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/lay/../../owncc_layers/../owncc/lib2.py\", line 8, in encode\n    def encode(t): return enc.encode(t)   # (bytes, labels, rows); the shared encoder (owncc_layers/enc.py)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/../owncc_layers/enc.py\", line 130, in encode\n    assert t[-1][0] == \"r\"; rows = lin(t); rows[-1][\"E\"] = 1; out = [rowbytes(r) for r in rows] + [pack(0 if subs else 0x200, (0, 0, 0))]; lab = [0] * 20\nAssertionError\n"}
+{"name": "/dev/shm/hailo_owncc/n/f1/q.har", "error": " L[0xcc] = lab + [0] * (len(L[0xcc]) - len(lab)); q = dict(L=L, PROG=p)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/lay/../../owncc_layers/../owncc/lib2.py\", line 8, in encode\n    def encode(t): return enc.encode(t)   # (bytes, labels, rows); the shared encoder (owncc_layers/enc.py)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/../owncc_layers/enc.py\", line 130, in encode\n    assert t[-1][0] == \"r\"; rows = lin(t); rows[-1][\"E\"] = 1; out = [rowbytes(r) for r in rows] + [pack(0 if subs else 0x200, (0, 0, 0))]; lab = [0] * 20\nAssertionError\n"}
+{"name": "/dev/shm/hailo_owncc/n/f2/q.har", "error": "]) - len(lab)); q = dict(L=L, PROG=p)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/lay/../../owncc_layers/../owncc/lib2.py\", line 8, in encode\n    def encode(t): return enc.encode(t)   # (bytes, labels, rows); the shared encoder (owncc_layers/enc.py)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/../owncc_layers/enc.py\", line 133, in encode\n    if lp.tree(b\"\".join(out), lab) != t0: raise KeyError(\"loop form the encoder cannot write\")  # loop counts are operands: nothing may be folded or opened\nKeyError: 'loop form the encoder cannot write'\n"}
+{"name": "n1", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv3", 4752], "est_fps": 84175, "t_choose": 0.2, "t_place": 1.7, "t_all": 1.9, "exact": [1.0], "distinct": [201], "control": [0.646387]}
+{"name": "n7", "layers": 4, "clusters": 1, "sc": 6, "bottleneck": ["conv3", 36288], "est_fps": 11023, "t_choose": 0.7, "t_place": 1.6, "t_all": 2.3, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [182], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "f1", "layers": 2, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 4032], "est_fps": 99206, "t_choose": 0.1, "t_place": 1.6, "t_all": 1.7, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [193], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "f2", "layers": 3, "clusters": 1, "sc": 5, "bottleneck": ["conv2", 36288], "est_fps": 11023, "t_choose": 0.1, "t_place": 1.3, "t_all": 1.4, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [155], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "f3", "layers": 2, "clusters": 1, "sc": 7, "bottleneck": ["conv2", 23040], "est_fps": 17361, "t_choose": 0.0, "t_place": 1.0, "t_all": 1.1, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [183], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "f4", "layers": 3, "clusters": 1, "sc": 3, "bottleneck": ["dw1", 23040], "est_fps": 17361, "t_choose": 0.1, "t_place": 0.8, "t_all": 2.0, "exact": [1.0], "distinct": [150], "control": [0.295052]}
+{"name": "f5", "layers": 3, "clusters": 1, "sc": 3, "bottleneck": ["conv1", 3072], "est_fps": 130208, "t_choose": 0.1, "t_place": 1.0, "t_all": 1.0, "exact": [1.0], "distinct": [174], "control": [0.327664]}
+{"name": "f6", "layers": 4, "clusters": 1, "sc": 5, "bottleneck": ["conv3", 18432], "est_fps": 21701, "t_choose": 0.1, "t_place": 1.3, "t_all": 1.5, "exact": [1.0], "distinct": [176], "control": [0.711141]}
+{"name": "f7", "layers": 3, "clusters": 1, "sc": 6, "bottleneck": ["conv2", 6912], "est_fps": 57870, "t_choose": 0.2, "t_place": 1.1, "t_all": 1.3, "exact": [1.0], "distinct": [193], "control": [0.408963]}
+{"name": "g1", "layers": 1, "clusters": 1, "sc": 2, "bottleneck": ["conv1", 42336], "est_fps": 9448, "t_choose": 0.0, "t_place": 0.7, "t_all": 0.8, "exact": [1.0], "distinct": [181], "control": [0.990216]}
+{"name": "g2", "layers": 1, "clusters": 1, "sc": 4, "bottleneck": ["conv1", 56448], "est_fps": 7086, "t_choose": 0.0, "t_place": 0.9, "t_all": 0.9, "exact": [1.0], "distinct": [177], "control": [0.976079]}
+{"name": "n7", "layers": 4, "clusters": 1, "sc": 6, "bottleneck": ["conv3", 36288], "est_fps": 11023, "t_choose": 0.4, "t_place": 1.1, "t_all": 1.6, "exact": [1.0], "distinct": [182], "control": [0.928869]}
+{"name": "f1", "layers": 2, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 4032], "est_fps": 99206, "t_choose": 0.0, "t_place": 0.9, "t_all": 1.0, "exact": [1.0], "distinct": [193], "control": [0.298681]}
+{"name": "f2", "layers": 3, "clusters": 1, "sc": 5, "bottleneck": ["conv2", 36288], "est_fps": 11023, "t_choose": 0.1, "t_place": 1.0, "t_all": 1.1, "exact": [1.0], "distinct": [155], "control": [0.557688]}
+{"name": "f3", "layers": 2, "clusters": 1, "sc": 7, "bottleneck": ["conv2", 23040], "est_fps": 17361, "t_choose": 0.0, "t_place": 1.2, "t_all": 1.2, "exact": [1.0], "distinct": [183], "control": [0.233073]}
+{"name": "g3", "layers": 1, "clusters": 1, "sc": 4, "bottleneck": ["conv1", 112896], "est_fps": 3543, "t_choose": 0.0, "t_place": 0.7, "t_all": 0.8, "exact": [1.0], "distinct": [194], "control": [0.604383]}
+{"name": "g7", "layers": 2, "clusters": 1, "sc": 9, "bottleneck": ["conv1", 64512], "est_fps": 6200, "t_choose": 0.1, "t_place": 1.3, "t_all": 1.4, "exact": [1.0], "distinct": [181], "control": [0.046875]}
+{"name": "k1", "layers": 1, "clusters": 1, "sc": 8, "bottleneck": ["conv1", 32256], "est_fps": 12401, "t_choose": 0.0, "t_place": 1.6, "t_all": 1.7, "exact": [1.0], "distinct": [202], "control": [0.234764]}
+{"name": "k3", "layers": 1, "clusters": 1, "sc": 8, "bottleneck": ["conv1", 24192], "est_fps": 16534, "t_choose": 0.0, "t_place": 1.2, "t_all": 1.3, "exact": [1.0], "distinct": [214], "control": [0.193718]}
+{"name": "g5", "layers": 1, "clusters": 1, "sc": 6, "bottleneck": ["conv1", 48384], "est_fps": 8267, "t_choose": 0.0, "t_place": 1.1, "t_all": 1.2, "exact": [1.0], "distinct": [190], "control": [0.112903]}
+{"name": "dws_t_8", "layers": 6, "clusters": 1, "sc": 6, "bottleneck": ["dw2", 112896], "est_fps": 3543, "t_choose": 0.8, "t_place": 3.4, "t_all": 6.5, "exact": [1.0], "distinct": [213], "control": [1.0]}
+{"name": "plain_s_8", "layers": 6, "clusters": 1, "sc": 21, "bottleneck": ["conv3", 112896], "est_fps": 3543, "t_choose": 0.7, "t_place": 3.5, "t_all": 4.3, "exact": [1.0], "distinct": [205], "control": [0.854422]}
+{"name": "dws_s_8", "layers": 14, "clusters": 1, "sc": 14, "bottleneck": ["dw2", 169344], "est_fps": 2362, "t_choose": 0.3, "t_place": 2.0, "t_all": 8.0, "exact": [1.0], "distinct": [210], "control": [0.091578]}
+{"name": "s9", "layers": 7, "clusters": 1, "sc": 8, "bottleneck": ["conv3", 83520], "est_fps": 4789, "t_choose": 1.1, "t_place": 4.3, "t_all": 5.4, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [253]}
+{"name": "fu0", "refused": "layer conv3 (conv 3x3 stride 1, 22x48x48 -> 28): order / groups never seen"}
+{"name": "fu10", "refused": "layer conv3 (conv 3x3 stride 1, 41x74x24 -> 12): order / groups never seen"}
+{"name": "fu11", "refused": "layer conv3 (conv 3x3 stride 1, 27x27x32 -> 8): order / groups never seen"}
+{"name": "fu12", "layers": 8, "clusters": 1, "sc": 11, "bottleneck": ["conv7", 129024], "est_fps": 3100, "t_choose": 0.4, "t_place": 3.6, "t_all": 4.0, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [222]}
+{"name": "fu13", "refused": "layer conv3 (conv 3x3 stride 1, 32x29x48 -> 40): order / groups never seen"}
+{"name": "fu14", "refused": "layer conv6 (conv 3x3 stride 1, 17x14x32 -> 16): order / groups never seen"}
+{"name": "fu15", "refused": "layer conv3 (conv 3x3 stride 1, 19x39x8 -> 20): order / groups never seen"}
+{"name": "fu16", "layers": 8, "clusters": 1, "sc": 10, "bottleneck": ["conv5", 98496], "est_fps": 4061, "t_choose": 0.3, "t_place": 2.9, "t_all": 3.2, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [206]}
+{"name": "fu17", "refused": "layer conv6 (conv 3x3 stride 1, 18x25x24 -> 8): order / groups never seen"}
+{"name": "fu18", "refused": "layer conv6 (conv 3x3 stride 1, 33x34x48 -> 16): order / groups never seen"}
+{"name": "fu19", "refused": "layer conv3 (conv 3x3 stride 1, 25x67x32 -> 16): order / groups never seen"}
+{"name": "fu1", "refused": "layer conv6 (conv 3x3 stride 1, 6x33x16 -> 8): order / groups never seen"}
+{"name": "fu20", "refused": "layer conv3 (conv 3x3 stride 1, 21x68x32 -> 12): order / groups never seen"}
+{"name": "fu21", "refused": "layer conv3 (conv 3x3 stride 1, 13x13x24 -> 24): order / groups never seen"}
+{"name": "s9", "layers": 6, "clusters": 1, "sc": 6, "bottleneck": ["conv1", 30240], "est_fps": 13228, "t_choose": 0.7, "t_place": 1.8, "t_all": 2.5, "exact": [1.0], "distinct": [187]}
+{"name": "t13", "layers": 15, "clusters": 1, "sc": 22, "bottleneck": ["conv2", 10944], "est_fps": 36550, "t_choose": 0.9, "t_place": 5.1, "t_all": 6.1, "exact": [0.460033], "distinct": [246]}
+{"name": "t9", "layers": 7, "clusters": 1, "sc": 8, "bottleneck": ["conv3", 83520], "est_fps": 4789, "t_choose": 0.9, "t_place": 4.0, "t_all": 4.9, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [253]}
+{"name": "fv0", "refused": "layer conv3 (conv 3x3 stride 1, 22x48x48 -> 28): order / groups never seen"}
+{"name": "fv10", "refused": "layer conv3 (conv 3x3 stride 1, 41x74x24 -> 12): fused add: one input in full rows, the other in strips"}
+{"name": "fv11", "refused": "layer conv3 (conv 3x3 stride 1, 27x27x32 -> 8): order / groups never seen"}
+{"name": "fv12", "layers": 8, "clusters": 1, "sc": 11, "bottleneck": ["conv7", 129024], "est_fps": 3100, "t_choose": 0.5, "t_place": 2.7, "t_all": 3.2, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [222]}
+{"name": "fv13", "refused": "layer conv3 (conv 3x3 stride 1, 32x29x48 -> 40): order / groups never seen"}
+{"name": "fv14", "refused": "layer conv6 (conv 3x3 stride 1, 17x14x32 -> 16): order / groups never seen"}
+{"name": "fv15", "refused": "layer conv3 (conv 3x3 stride 1, 19x39x8 -> 20): order / groups never seen"}
+{"name": "fv16", "layers": 8, "clusters": 1, "sc": 10, "bottleneck": ["conv5", 98496], "est_fps": 4061, "t_choose": 0.2, "t_place": 2.9, "t_all": 3.1, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [206]}
+{"name": "fv17", "refused": "layer conv6 (conv 3x3 stride 1, 18x25x24 -> 8): order / groups never seen"}
+{"name": "fv18", "refused": "layer conv6 (conv 3x3 stride 1, 33x34x48 -> 16): order / groups never seen"}
+{"name": "fv19", "refused": "layer conv3 (conv 3x3 stride 1, 25x67x32 -> 16): order / groups never seen"}
+{"name": "fv1", "refused": "layer conv6 (conv 3x3 stride 1, 6x33x16 -> 8): order / groups never seen"}
+{"name": "fv20", "refused": "layer conv3 (conv 3x3 stride 1, 21x68x32 -> 12): order / groups never seen"}
+{"name": "fv21", "refused": "layer conv3 (conv 3x3 stride 1, 13x13x24 -> 24): order / groups never seen"}
+{"name": "fv22", "refused": "layer conv3 (conv 3x3 stride 1, 35x22x16 -> 40): order / groups never seen"}
+{"name": "fv23", "refused": "layer conv3 (conv 3x3 stride 1, 10x47x32 -> 64): order / groups never seen"}
+{"name": "fv24", "layers": 8, "clusters": 1, "sc": 8, "bottleneck": ["conv7", 111456], "est_fps": 3589, "t_choose": 0.1, "t_place": 3.0, "t_all": 3.1, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [169]}
+{"name": "fv25", "refused": "layer conv3 (conv 3x3 stride 1, 13x33x8 -> 28): order / groups never seen"}
+{"name": "fv26", "refused": "layer conv3 (conv 3x3 stride 1, 30x18x48 -> 8): order / groups never seen"}
+{"name": "fv27", "refused": "layer conv3 (conv 3x3 stride 1, 9x27x16 -> 24): order / groups never seen"}
+{"name": "t9", "layers": 7, "clusters": 1, "sc": 8, "bottleneck": ["conv3", 83520], "est_fps": 4789, "t_choose": 1.6, "t_place": 5.2, "t_all": 6.8, "exact": [1.0], "distinct": [253], "control": [1.0]}
+{"name": "fv12", "layers": 8, "clusters": 1, "sc": 11, "bottleneck": ["conv7", 129024], "est_fps": 3100, "t_choose": 0.5, "t_place": 3.2, "t_all": 3.7, "exact": [1.0], "distinct": [222], "control": [1.0]}
+{"name": "fv16", "layers": 8, "clusters": 1, "sc": 10, "bottleneck": ["conv5", 98496], "est_fps": 4061, "t_choose": 0.2, "t_place": 2.8, "t_all": 3.0, "exact": [1.0], "distinct": [206], "control": [0.501011]}
+{"name": "fv24", "layers": 8, "clusters": 1, "sc": 8, "bottleneck": ["conv7", 111456], "est_fps": 3589, "t_choose": 0.1, "t_place": 2.8, "t_all": 2.9, "exact": [0.334802], "distinct": [169], "control": [0.326212]}
+{"name": "t13", "refused": "layer concat1__c2 (concat 1x1 stride 1, 19x10x28 -> 36): concat whose first input is not a multiple of 8 channels"}
+{"name": "mo0", "layers": 5, "clusters": 1, "sc": 5, "bottleneck": ["conv1", 28800], "est_fps": 13889, "t_choose": 0.5, "t_place": 1.2, "t_all": 1.7, "exact": [0.001919, 0.001985], "distinct": [207, 227]}
+{"name": "mo10", "layers": 5, "clusters": 1, "sc": 7, "bottleneck": ["conv2", 50112], "est_fps": 7982, "t_choose": 0.1, "t_place": 1.4, "t_all": 1.6, "exact": [0.00269, 0.008555], "distinct": [205, 201]}
+{"name": "mo11", "layers": 7, "clusters": 1, "sc": 11, "bottleneck": ["conv5", 17280], "est_fps": 23148, "t_choose": 0.1, "t_place": 1.7, "t_all": 1.8, "exact": [0.001476, 0.000397, 0.003175], "distinct": [142, 174, 157]}
+{"name": "mo12", "layers": 5, "clusters": 1, "sc": 9, "bottleneck": ["conv1", 13248], "est_fps": 30193, "t_choose": 0.2, "t_place": 1.4, "t_all": 1.6, "exact": [0.004071, 0.009775], "distinct": [167, 205]}
+{"name": "mo13", "layers": 5, "clusters": 1, "sc": 7, "bottleneck": ["conv3", 5760], "est_fps": 69444, "t_choose": 0.1, "t_place": 1.5, "t_all": 1.6, "exact": [0.003419, 0.009028], "distinct": [185, 180]}
+{"name": "mo14", "layers": 5, "clusters": 1, "sc": 6, "bottleneck": ["conv2", 7920], "est_fps": 50505, "t_choose": 0.1, "t_place": 1.3, "t_all": 1.4, "exact": [0.001817, 0.000792], "distinct": [159, 146]}
+{"name": "n1", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv3", 4752], "est_fps": 84175, "t_choose": 0.2, "t_place": 0.9, "t_all": 1.1, "exact": [0.00169], "distinct": [201]}
+{"name": "n4", "layers": 2, "clusters": 1, "sc": 2, "bottleneck": ["conv2", 40320], "est_fps": 9921, "t_choose": 0.1, "t_place": 0.8, "t_all": 0.9, "exact": [0.004361], "distinct": [196]}
+{"name": "mo0", "layers": 5, "clusters": 1, "sc": 5, "bottleneck": ["conv1", 28800], "est_fps": 13889, "t_choose": 0.5, "t_place": 1.0, "t_all": 1.5, "exact": [1.0, 1.0], "distinct": [207, 227], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "mo10", "layers": 5, "clusters": 1, "sc": 7, "bottleneck": ["conv2", 50112], "est_fps": 7982, "t_choose": 0.1, "t_place": 1.1, "t_all": 1.2, "exact": [1.0, 1.0], "distinct": [205, 201], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "mo11", "layers": 7, "clusters": 1, "sc": 11, "bottleneck": ["conv5", 17280], "est_fps": 23148, "t_choose": 0.1, "t_place": 1.7, "t_all": 1.8, "exact": [1.0, 1.0, 1.0], "distinct": [142, 174, 157], "control": [1.0, 0.994444, 1.0]}
+{"name": "mo12", "layers": 5, "clusters": 1, "sc": 9, "bottleneck": ["conv1", 13248], "est_fps": 30193, "t_choose": 0.2, "t_place": 1.5, "t_all": 1.6, "exact": [1.0, 1.0], "distinct": [167, 205], "control": [1.0, 1.0]}
+{"name": "mo13", "layers": 5, "clusters": 1, "sc": 7, "bottleneck": ["conv3", 5760], "est_fps": 69444, "t_choose": 0.1, "t_place": 1.2, "t_all": 1.3, "exact": [1.0, 1.0], "distinct": [185, 180], "control": [1.0, 1.0]}
+{"name": "mo14", "layers": 5, "clusters": 1, "sc": 6, "bottleneck": ["conv2", 7920], "est_fps": 50505, "t_choose": 0.1, "t_place": 1.1, "t_all": 1.2, "exact": [1.0, 1.0], "distinct": [159, 146], "control": [1.0, 1.0]}
+{"name": "mo15", "layers": 5, "clusters": 1, "sc": 9, "bottleneck": ["conv3", 27648], "est_fps": 14468, "t_choose": 0.1, "t_place": 1.3, "t_all": 1.4, "exact": [1.0, 1.0], "distinct": [195, 217], "control": [1.0, 0.992804]}
+{"name": "mo16", "layers": 5, "clusters": 1, "sc": 5, "bottleneck": ["conv2", 7920], "est_fps": 50505, "t_choose": 0.1, "t_place": 1.0, "t_all": 1.0, "exact": [1.0, 1.0], "distinct": [183, 207], "control": [1.0, 1.0]}
+{"name": "mo17", "layers": 9, "clusters": 1, "sc": 13, "bottleneck": ["conv2", 3888], "est_fps": 102881, "t_choose": 0.1, "t_place": 1.8, "t_all": 1.9, "exact": [1.0, 1.0, 1.0, 1.0], "distinct": [188, 214, 226, 206], "control": [1.0, 1.0, 0.300193, 1.0]}
+{"name": "mo18", "layers": 5, "clusters": 1, "sc": 6, "bottleneck": ["conv2", 20160], "est_fps": 19841, "t_choose": 0.1, "t_place": 1.1, "t_all": 1.2, "exact": [1.0, 1.0], "distinct": [199, 207], "control": [1.0, 1.0]}
+{"name": "mo19", "layers": 7, "clusters": 1, "sc": 11, "bottleneck": ["conv2", 7776], "est_fps": 51440, "t_choose": 0.1, "t_place": 1.9, "t_all": 2.0, "exact": [1.0, 1.0, 1.0], "distinct": [192, 187, 201], "control": [1.0, 1.0, 1.0]}
+{"name": "ab3", "layers": 4, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 6336], "est_fps": 63131, "t_choose": 0.5, "t_place": 1.4, "t_all": 1.9, "exact": [0.73655], "distinct": [147], "control": [0.73655]}
+{"name": "ab30", "layers": 4, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 10800], "est_fps": 37037, "t_choose": 0.0, "t_place": 1.0, "t_all": 1.1, "exact": [0.412875], "distinct": [210], "control": [0.412875]}
+{"name": "ab3", "layers": 4, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 6336], "est_fps": 63131, "t_choose": 0.3, "t_place": 1.2, "t_all": 1.5, "exact": [0.73655], "distinct": [147], "control": [0.73655]}
+{"name": "ab30", "layers": 4, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 10800], "est_fps": 37037, "t_choose": 0.0, "t_place": 1.2, "t_all": 1.2, "exact": [0.412875], "distinct": [210], "control": [0.412875]}
+{"name": "ab37", "layers": 4, "clusters": 1, "sc": 7, "bottleneck": ["conv2", 31680], "est_fps": 12626, "t_choose": 0.1, "t_place": 1.4, "t_all": 1.5, "exact": [0.16572], "distinct": [164], "control": [0.165504]}
+{"name": "ab0", "layers": 4, "clusters": 1, "sc": 5, "bottleneck": ["ew_add1", 4032], "est_fps": 99206, "t_choose": 0.1, "t_place": 1.4, "t_all": 1.5, "exact": [0.203205], "distinct": [204]}
+{"name": "ab1", "layers": 4, "clusters": 1, "sc": 5, "bottleneck": ["conv2", 55728], "est_fps": 7178, "t_choose": 0.4, "t_place": 1.5, "t_all": 1.9, "exact": [0.346687], "distinct": [186]}
+{"name": "ab2", "layers": 4, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 9576], "est_fps": 41771, "t_choose": 0.0, "t_place": 1.5, "t_all": 1.5, "exact": [0.61852], "distinct": [100]}
+{"name": "ab4", "layers": 4, "clusters": 1, "sc": 6, "bottleneck": ["ew_add1", 2240], "est_fps": 178571, "t_choose": 0.1, "t_place": 2.1, "t_all": 2.1, "exact": [0.562819], "distinct": [161]}
+{"name": "ab5", "layers": 4, "clusters": 1, "sc": 6, "bottleneck": ["ew_add1", 6048], "est_fps": 66138, "t_choose": 0.0, "t_place": 1.6, "t_all": 1.6, "exact": [0.236182], "distinct": [191]}
+{"name": "ab6", "layers": 4, "clusters": 1, "sc": 5, "bottleneck": ["conv2", 48600], "est_fps": 8230, "t_choose": 0.0, "t_place": 1.3, "t_all": 1.4, "exact": [0.241681], "distinct": [183]}
+{"name": "ab7", "layers": 4, "clusters": 1, "sc": 6, "bottleneck": ["conv2", 3456], "est_fps": 115741, "t_choose": 0.0, "t_place": 1.3, "t_all": 1.4, "exact": [0.489746], "distinct": [180]}
+{"name": "hard_shuffle_8", "layers": 45, "clusters": 3, "sc": 49, "bottleneck": ["dw1", 338688], "est_fps": 1181, "t_choose": 1.0, "t_place": 12.3, "t_all": 13.3, "exact": [0.005149], "distinct": [209]}
+{"name": "res_s_8", "layers": 28, "clusters": 2, "sc": 114, "bottleneck": ["conv2", 589824], "est_fps": 678, "t_choose": 0.8, "t_place": 11.1, "t_all": 12.0, "exact": [0.003822], "distinct": [188]}
+{"name": "res_t_8", "layers": 7, "clusters": 1, "sc": 11, "bottleneck": ["conv2", 225792], "est_fps": 1772, "t_choose": 0.2, "t_place": 2.7, "t_all": 2.9, "exact": [1.0], "distinct": [207]}
+{"name": "bott_s_8", "layers": 22, "clusters": 2, "sc": 37, "bottleneck": ["conv3", 147456], "est_fps": 2713, "t_choose": 0.6, "t_place": 5.9, "t_all": 6.5, "exact": [1.0], "distinct": [207]}
+{"name": "csp_s_8", "layers": 24, "clusters": 2, "sc": 79, "bottleneck": ["conv4", 112896], "est_fps": 3543, "t_choose": 0.7, "t_place": 9.9, "t_all": 10.6, "exact": [1.0], "distinct": [234]}
+{"name": "dense_s_8", "layers": 24, "clusters": 2, "sc": 27, "bottleneck": ["conv4", 903168], "est_fps": 443, "t_choose": 0.2, "t_place": 5.9, "t_all": 6.2, "exact": [1.0], "distinct": [227]}
+{"name": "hard_silu_8", "layers": 27, "clusters": 3, "sc": 144, "bottleneck": ["conv3", 225792], "est_fps": 1772, "t_choose": 0.2, "t_place": 17.7, "t_all": 17.9, "exact": [1.0], "distinct": [138]}
+{"name": "plain_s_8", "layers": 6, "clusters": 1, "sc": 21, "bottleneck": ["conv3", 112896], "est_fps": 3543, "t_choose": 0.2, "t_place": 3.1, "t_all": 3.3, "exact": [1.0], "distinct": [205]}
+{"name": "o_model/hailo_re/turbo/owncc/../bench/har/hard_shuffle_8.har", "error": "net.why); s.cons = collections.defaultdict(list)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/lay/../../owncc_layers/../owncc/legal.py\", line 54, in run\n    elif x.op == \"conv\" and x.groups > 1: q = grouped(x, x.groups, N)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/lay/../../owncc_layers/../owncc/legal.py\", line 36, in grouped\n    if np.asarray(x.P[\"kernel\"]).size != x.k * x.kw * ci * x.o: raise LY.Unsupported(f\"layer {x.name}: grouped kernel in an unknown layout\")\nfront.Unsupported: layer conv2__g0: grouped kernel in an unknown layout\n"}
+{"name": "res_s_8", "layers": 28, "clusters": 2, "sc": 114, "bottleneck": ["conv2", 589824], "est_fps": 678, "t_choose": 1.2, "t_place": 13.5, "t_all": 14.7, "exact": [1.0], "distinct": [188], "control": [0.905434]}
+{"name": "hard_silu_8", "layers": 27, "clusters": 3, "sc": 144, "bottleneck": ["conv3", 225792], "est_fps": 1772, "t_choose": 0.2, "t_place": 16.8, "t_all": 17.0, "exact": [1.0], "distinct": [138], "control": [0.926658]}
+{"name": "plain_s_8", "layers": 6, "clusters": 1, "sc": 21, "bottleneck": ["conv3", 112896], "est_fps": 3543, "t_choose": 0.2, "t_place": 3.3, "t_all": 3.5, "exact": [1.0], "distinct": [205], "control": [0.984076]}
+{"name": "o_model/hailo_re/turbo/owncc/../bench/har/hard_shuffle_8.har", "error": "tdict(list)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/lay/../../owncc_layers/../owncc/legal.py\", line 57, in run\n    elif x.op == \"conv\" and x.groups > 1: q = grouped(x, x.groups, N)\n  File \"/mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/owncc/lay/../../owncc_layers/../owncc/legal.py\", line 39, in grouped\n    if full and sum(np.count_nonzero(p) for p in part) != np.count_nonzero(K): raise LY.Unsupported(f\"layer {x.name}: grouped kernel with weights outside its groups\")\nfront.Unsupported: layer conv2__g0: grouped kernel with weights outside its groups\n"}
+{"name": "hard_shuffle_8", "layers": 45, "clusters": 3, "sc": 49, "bottleneck": ["dw1", 338688], "est_fps": 1181, "t_choose": 1.1, "t_place": 15.5, "t_all": 16.5, "exact": [0.022272], "distinct": [209], "control": [0.02]}
+{"name": "hard_shuffle_8", "layers": 45, "clusters": 3, "sc": 49, "bottleneck": ["dw1", 338688], "est_fps": 1181, "t_choose": 1.0, "t_place": 13.9, "t_all": 14.9, "exact": [0.016659], "distinct": [209]}
+{"name": "ab3", "layers": 4, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 6336], "est_fps": 63131, "t_choose": 0.4, "t_place": 1.3, "t_all": 1.7, "exact": [1.0], "distinct": [147], "control": [1.0]}
+{"name": "ab30", "refused": "layer ew_add1 (ew_add 1x1 stride 1, 25x45x8 -> 8): ambiguous counter"}
+{"name": "ab37", "layers": 4, "clusters": 1, "sc": 7, "bottleneck": ["conv2", 31680], "est_fps": 12626, "t_choose": 0.1, "t_place": 2.5, "t_all": 2.5, "exact": [1.0], "distinct": [164], "control": [1.0]}
+{"name": "ab5", "layers": 4, "clusters": 1, "sc": 6, "bottleneck": ["ew_add1", 6048], "est_fps": 66138, "t_choose": 0.0, "t_place": 1.8, "t_all": 1.8, "exact": [1.0], "distinct": [191], "control": [1.0]}
+{"name": "sz3", "layers": 5, "clusters": 1, "sc": 5, "bottleneck": ["conv1", 19584], "est_fps": 20425, "t_choose": 0.0, "t_place": 1.8, "t_all": 1.8, "exact": [1.0], "distinct": [146], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "hard_shuffle_8", "refused": "layer dw1 (dw 3x3 stride 1, 56x56x96 -> 96): no formula"}
+{"name": "plain_s_8", "layers": 6, "clusters": 1, "sc": 21, "bottleneck": ["conv3", 112896], "est_fps": 3543, "t_choose": 0.5, "t_place": 3.4, "t_all": 4.0, "exact": [1.0], "distinct": [205], "control": [0.012396]}
+{"name": "hard_shuffle_8", "layers": 45, "clusters": 3, "sc": 49, "bottleneck": ["dw1", 338688], "est_fps": 1181, "t_choose": 1.7, "t_place": 30.5, "t_all": 32.2, "exact": [0.024299], "distinct": [209], "control": [0.011447]}
+{"name": "ad13", "refused": "layer ew_add1 (ew_add 1x1 stride 1, 31x29x16 -> 16): program class"}
+{"name": "ad20", "refused": "layer ew_add2 (ew_add 1x1 stride 1, 21x28x8 -> 8): class not decided"}
+{"name": "ad48", "refused": "layer ew_add1 (ew_add 1x1 stride 1, 28x32x96 -> 96): program class"}
+{"name": "hard_shuffle_8", "refused": "layer ew_add1 (ew_add 1x1 stride 1, 56x56x96 -> 96): class not decided"}
+{"name": "ab30", "layers": 4, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 10800], "est_fps": 37037, "t_choose": 0.0, "t_place": 1.2, "t_all": 1.3, "exact": [1.0], "distinct": [210], "control": [0.325611]}
+{"name": "fv24", "layers": 8, "clusters": 1, "sc": 8, "bottleneck": ["conv7", 111456], "est_fps": 3589, "t_choose": 0.4, "t_place": 3.0, "t_all": 3.3, "exact": [0.334802], "distinct": [169], "control": [0.215338]}
+{"name": "ad13", "refused": "layer ew_add1 (ew_add 1x1 stride 1, 31x29x16 -> 16): program class"}
+{"name": "ad20", "layers": 6, "clusters": 1, "sc": 6, "bottleneck": ["conv2", 6048], "est_fps": 66138, "t_choose": 0.0, "t_place": 1.6, "t_all": 1.7, "exact": [1.0], "distinct": [114], "control": [0.371732]}
+{"name": "ad48", "layers": 6, "clusters": 1, "sc": 8, "bottleneck": ["conv2", 64512], "est_fps": 6200, "t_choose": 0.2, "t_place": 2.1, "t_all": 2.3, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [212], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "hard_shuffle_8", "layers": 45, "clusters": 3, "sc": 49, "bottleneck": ["dw1", 338688], "est_fps": 1181, "t_choose": 1.3, "t_place": 19.2, "t_all": 20.5, "exact": [0.018022], "distinct": [209], "control": [0.011308]}
+{"name": "ad48", "layers": 6, "clusters": 1, "sc": 8, "bottleneck": ["conv2", 64512], "est_fps": 6200, "t_choose": 0.4, "t_place": 2.2, "t_all": 2.6, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [212], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "ad0", "layers": 6, "clusters": 1, "sc": 8, "bottleneck": ["conv2", 17280], "est_fps": 23148, "t_choose": 0.2, "t_place": 2.6, "t_all": 2.8, "exact": [0.326172], "distinct": [194], "control": [0.275521]}
+{"name": "ad1", "layers": 6, "clusters": 1, "sc": 8, "bottleneck": ["conv2", 72576], "est_fps": 5511, "t_choose": 0.2, "t_place": 2.2, "t_all": 2.5, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [177], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "sz10", "refused": "layer ew_add1 (ew_add 1x1 stride 1, 14x10x48 -> 48): class not decided"}
+{"name": "sz4", "layers": 5, "clusters": 1, "sc": 8, "bottleneck": ["conv2", 60480], "est_fps": 6614, "t_choose": 0.1, "t_place": 1.6, "t_all": 1.7, "exact": [1.0], "distinct": [207]}
+{"name": "sz45", "layers": 5, "clusters": 1, "sc": 14, "bottleneck": ["conv2", 82944], "est_fps": 4823, "t_choose": 0.1, "t_place": 2.5, "t_all": 2.6, "exact": [1.0], "distinct": [187]}
+{"name": "ad5", "layers": 6, "clusters": 1, "sc": 14, "bottleneck": ["ew_add1", 14400], "est_fps": 27778, "t_choose": 0.1, "t_place": 2.7, "t_all": 2.8, "exact": [1.0], "distinct": [190]}
+{"name": "dl39", "layers": 5, "clusters": 1, "sc": 5, "bottleneck": ["dw1", 67392], "est_fps": 5935, "t_choose": 0.2, "t_place": 11.1, "t_all": 11.4, "exact": [1.0], "distinct": [181]}
+{"name": "ad59", "layers": 6, "clusters": 1, "sc": 11, "bottleneck": ["conv2", 160704], "est_fps": 2489, "t_choose": 0.6, "t_place": 2.6, "t_all": 3.2, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [159]}
+{"name": "r5", "refused": "layer concat2 (concat 1x1 stride 1, 50x40x39 -> 174): concat whose first input is not a multiple of 8 channels"}
+{"name": "r13", "layers": 3, "clusters": 1, "sc": 3, "bottleneck": ["dw1", 8640], "est_fps": 46296, "t_choose": 0.1, "t_place": 1.1, "t_all": 1.2, "exact": [1.0], "distinct": [209]}
+{"name": "ad0", "layers": 6, "clusters": 1, "sc": 8, "bottleneck": ["conv2", 17280], "est_fps": 23148, "t_choose": 0.2, "t_place": 2.0, "t_all": 2.1, "exact": [1.0], "distinct": [194], "control": [0.266081]}
+{"name": "ad48", "layers": 6, "clusters": 1, "sc": 8, "bottleneck": ["conv2", 64512], "est_fps": 6200, "t_choose": 0.1, "t_place": 1.8, "t_all": 1.9, "exact": [1.0], "distinct": [212], "control": [0.459211]}
+{"name": "ad59", "layers": 6, "clusters": 1, "sc": 11, "bottleneck": ["conv2", 160704], "est_fps": 2489, "t_choose": 0.4, "t_place": 2.2, "t_all": 2.5, "exact": [1.0], "distinct": [159], "control": [0.173626]}
+{"name": "hard_shuffle_8", "layers": 45, "clusters": 3, "sc": 49, "bottleneck": ["dw1", 338688], "est_fps": 1181, "t_choose": 0.7, "t_place": 11.2, "t_all": 11.9, "exact": [0.021699], "distinct": [209], "control": [0.011355]}
+{"name": "fv24", "layers": 8, "clusters": 1, "sc": 8, "bottleneck": ["conv7", 111456], "est_fps": 3589, "t_choose": 0.5, "t_place": 3.5, "t_all": 4.1, "exact": [1.0], "distinct": [169]}
+{"name": "fv1", "layers": 10, "clusters": 1, "sc": 10, "bottleneck": ["conv6", 4320], "est_fps": 92593, "t_choose": 0.2, "t_place": 3.0, "t_all": 3.2, "exact": [1.0], "distinct": [143]}
+{"name": "fv4", "refused": "layer conv5 (conv 3x3 stride 1, 17x12x32 -> 8): fused 3x3 with one group in full rows"}
+{"name": "fv7", "layers": 9, "clusters": 1, "sc": 9, "bottleneck": ["conv5", 31680], "est_fps": 12626, "t_choose": 0.2, "t_place": 2.4, "t_all": 2.6, "exact": [1.0], "distinct": [160]}
+{"name": "fv11", "layers": 9, "clusters": 1, "sc": 9, "bottleneck": ["conv6", 93312], "est_fps": 4287, "t_choose": 0.3, "t_place": 2.4, "t_all": 2.7, "exact": [1.0], "distinct": [182]}
+{"name": "fv14", "layers": 9, "clusters": 1, "sc": 9, "bottleneck": ["conv6", 19584], "est_fps": 20425, "t_choose": 0.3, "t_place": 2.2, "t_all": 2.5, "exact": [1.0], "distinct": [198]}
+{"name": "fv15", "layers": 9, "clusters": 1, "sc": 9, "bottleneck": ["conv8", 41040], "est_fps": 9747, "t_choose": 0.2, "t_place": 2.9, "t_all": 3.2, "exact": [1.0], "distinct": [178]}
+{"name": "fv19", "layers": 8, "clusters": 1, "sc": 8, "bottleneck": ["conv3", 129600], "est_fps": 3086, "t_choose": 0.4, "t_place": 2.1, "t_all": 2.5, "exact": [1.0], "distinct": [213], "control": [0.424188]}
+{"name": "fv20", "layers": 8, "clusters": 1, "sc": 8, "bottleneck": ["conv7", 163296], "est_fps": 2450, "t_choose": 0.3, "t_place": 2.4, "t_all": 2.7, "exact": [1.0], "distinct": [181], "control": [0.175026]}
+{"name": "fv21", "layers": 9, "clusters": 1, "sc": 10, "bottleneck": ["conv8", 44928], "est_fps": 8903, "t_choose": 0.7, "t_place": 2.7, "t_all": 3.4, "exact": [1.0], "distinct": [193], "control": [0.591069]}
+{"name": "fv22", "layers": 8, "clusters": 1, "sc": 8, "bottleneck": ["conv3", 75600], "est_fps": 5291, "t_choose": 0.3, "t_place": 2.0, "t_all": 2.3, "exact": [1.0], "distinct": [214], "control": [0.385004]}
+{"name": "fv23", "layers": 8, "clusters": 1, "sc": 10, "bottleneck": ["conv3", 69120], "est_fps": 5787, "t_choose": 0.7, "t_place": 2.6, "t_all": 3.3, "exact": [1.0], "distinct": [188], "control": [0.274967]}
+{"name": "fv24", "layers": 8, "clusters": 1, "sc": 8, "bottleneck": ["conv7", 111456], "est_fps": 3589, "t_choose": 0.1, "t_place": 3.1, "t_all": 3.2, "exact": [1.0], "distinct": [169], "control": [0.371351]}
+{"name": "fv25", "layers": 9, "clusters": 1, "sc": 9, "bottleneck": ["conv5", 74880], "est_fps": 5342, "t_choose": 0.3, "t_place": 3.3, "t_all": 3.6, "exact": [1.0], "distinct": [230], "control": [0.283144]}
+{"name": "hard_shuffle_8", "layers": 15, "clusters": 1, "sc": 22, "bottleneck": ["dw1", 338688], "est_fps": 1181, "t_choose": 1.0, "t_place": 7.3, "t_all": 8.3, "exact": [1.0], "distinct": [209], "control": [0.011607]}
+{"name": "fv26", "layers": 10, "clusters": 1, "sc": 12, "bottleneck": ["conv9", 77760], "est_fps": 5144, "t_choose": 0.6, "t_place": 3.7, "t_all": 4.3, "exact": [1.0], "distinct": [232], "control": [0.250318]}
+{"name": "fv27", "layers": 9, "clusters": 1, "sc": 10, "bottleneck": ["conv5", 46656], "est_fps": 8573, "t_choose": 0.2, "t_place": 2.4, "t_all": 2.6, "exact": [1.0], "distinct": [208], "control": [0.38323]}
+{"name": "fv28", "layers": 10, "clusters": 1, "sc": 12, "bottleneck": ["conv3", 40320], "est_fps": 9921, "t_choose": 0.2, "t_place": 3.4, "t_all": 3.6, "exact": [1.0], "distinct": [186], "control": [0.291977]}
+{"name": "fv29", "refused": "layer conv6 (conv 3x3 stride 1, 35x69x32 -> 16): fused 3x3 with one group in full rows"}
+{"name": "fv30", "refused": "layer conv3 (conv 3x3 stride 1, 19x30x32 -> 28): order / groups never seen"}
+{"name": "fv31", "refused": "layer conv3 (conv 3x3 stride 1, 29x79x48 -> 40): fused add: one input in full rows, the other in strips"}
+{"name": "fv32", "layers": 9, "clusters": 1, "sc": 16, "bottleneck": ["conv8", 103680], "est_fps": 3858, "t_choose": 0.2, "t_place": 3.3, "t_all": 3.5, "exact": [1.0], "distinct": [192], "control": [0.478429]}
+{"name": "fv33", "layers": 10, "clusters": 1, "sc": 10, "bottleneck": ["conv3", 13824], "est_fps": 28935, "t_choose": 0.2, "t_place": 2.2, "t_all": 2.4, "exact": [1.0], "distinct": [188], "control": [0.207222]}
+{"name": "fv34", "layers": 10, "clusters": 1, "sc": 16, "bottleneck": ["conv3", 67392], "est_fps": 5935, "t_choose": 0.4, "t_place": 3.1, "t_all": 3.6, "exact": [1.0], "distinct": [214], "control": [0.246695]}
+{"name": "fv35", "layers": 9, "clusters": 1, "sc": 9, "bottleneck": ["conv3", 82944], "est_fps": 4823, "t_choose": 0.5, "t_place": 4.5, "t_all": 4.9, "exact": [1.0], "distinct": [191], "control": [0.432737]}
+{"name": "fv36", "layers": 8, "clusters": 1, "sc": 8, "bottleneck": ["conv7", 36864], "est_fps": 10851, "t_choose": 0.3, "t_place": 2.6, "t_all": 2.9, "exact": [1.0], "distinct": [163], "control": [0.254499]}
+{"name": "fv37", "refused": "layer conv8 (conv 3x3 stride 1, 21x13x32 -> 48): order / groups never seen"}
+{"name": "fv38", "layers": 9, "clusters": 1, "sc": 9, "bottleneck": ["conv3", 56160], "est_fps": 7123, "t_choose": 0.7, "t_place": 5.8, "t_all": 6.6, "exact": [1.0], "distinct": [212], "control": [0.292204]}
+{"name": "fv39", "layers": 9, "clusters": 1, "sc": 9, "bottleneck": ["conv6", 194400], "est_fps": 2058, "t_choose": 0.6, "t_place": 3.1, "t_all": 3.7, "exact": [1.0], "distinct": [225], "control": [0.311813]}
+{"name": "fv40", "layers": 9, "clusters": 1, "sc": 9, "bottleneck": ["conv3", 96768], "est_fps": 4134, "t_choose": 0.5, "t_place": 8.8, "t_all": 9.3, "exact": [1.0], "distinct": [167], "control": [0.257522]}
+{"name": "fv41", "layers": 8, "clusters": 1, "sc": 8, "bottleneck": ["conv3", 27648], "est_fps": 14468, "t_choose": 0.3, "t_place": 11.7, "t_all": 12.1, "exact": [1.0], "distinct": [224], "control": [0.43401]}
+{"name": "fv42", "layers": 9, "clusters": 1, "sc": 9, "bottleneck": ["conv3", 22464], "est_fps": 17806, "t_choose": 0.5, "t_place": 17.3, "t_all": 17.8, "exact": [1.0], "distinct": [180], "control": [0.374165]}
+{"name": "fv43", "layers": 9, "clusters": 1, "sc": 9, "bottleneck": ["conv6", 128304], "est_fps": 3118, "t_choose": 0.4, "t_place": 6.3, "t_all": 6.7, "exact": [1.0], "distinct": [195], "control": [0.353021]}
+{"name": "fv44", "layers": 8, "clusters": 1, "sc": 17, "bottleneck": ["conv7", 101376], "est_fps": 3946, "t_choose": 0.4, "t_place": 6.5, "t_all": 6.9, "exact": [1.0], "distinct": [192], "control": [0.252613]}
+{"name": "fv45", "layers": 8, "clusters": 1, "sc": 8, "bottleneck": ["conv3", 207360], "est_fps": 1929, "t_choose": 0.2, "t_place": 2.4, "t_all": 2.6, "exact": [0.369369], "distinct": [208], "control": [0.362787]}
+{"name": "x1", "refused": "layer precision_change0 (activation 1x1 stride 1, 9x33x16 -> 16): counter without formula"}
+{"name": "x9", "refused": "16 bit data to the host: only one output with a multiple of 8 channels"}
+{"name": "fv46", "layers": 10, "clusters": 1, "sc": 10, "bottleneck": ["conv3", 64512], "est_fps": 6200, "t_choose": 0.4, "t_place": 2.6, "t_all": 2.9, "exact": [1.0], "distinct": [199], "control": [0.241251]}
+{"name": "x11", "layers": 5, "clusters": 1, "sc": 11, "bottleneck": ["conv2", 18144], "est_fps": 22046, "t_choose": 0.1, "t_place": 3.2, "t_all": 3.3, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [9894], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "x24", "refused": "layer conv1 (conv 1x1 stride 1, 35x48x16 -> 8): no formula"}
+{"name": "fv47", "layers": 9, "clusters": 1, "sc": 10, "bottleneck": ["conv8", 64800], "est_fps": 6173, "t_choose": 0.7, "t_place": 3.4, "t_all": 4.1, "exact": [1.0], "distinct": [218], "control": [0.421501]}
+{"name": "fv48", "layers": 9, "clusters": 1, "sc": 10, "bottleneck": ["conv8", 19008], "est_fps": 21044, "t_choose": 0.4, "t_place": 2.8, "t_all": 3.2, "exact": [1.0], "distinct": [197], "control": [0.289418]}
+{"name": "fv49", "layers": 9, "clusters": 1, "sc": 12, "bottleneck": ["conv3", 276480], "est_fps": 1447, "t_choose": 1.3, "t_place": 5.6, "t_all": 6.9, "exact": [1.0], "distinct": [191], "control": [0.246012]}
+{"name": "fv50", "refused": "layer conv3 (conv 3x3 stride 1, 11x50x32 -> 28): order / groups never seen"}
+{"name": "fv51", "layers": 9, "clusters": 1, "sc": 12, "bottleneck": ["conv3", 380160], "est_fps": 1052, "t_choose": 0.5, "t_place": 3.2, "t_all": 3.7, "exact": [1.0], "distinct": [219], "control": [0.136004]}
+{"name": "fv52", "layers": 9, "clusters": 1, "sc": 9, "bottleneck": ["conv5", 86184], "est_fps": 4641, "t_choose": 0.2, "t_place": 3.1, "t_all": 3.3, "exact": [1.0], "distinct": [169], "control": [0.458913]}
+{"name": "fv53", "refused": "layer conv5 (conv 3x3 stride 1, 16x21x48 -> 32): order / groups never seen"}
+{"name": "fv54", "refused": "layer conv6 (conv 3x3 stride 1, 23x22x48 -> 48): order / groups never seen"}
+{"name": "fv55", "layers": 9, "clusters": 1, "sc": 10, "bottleneck": ["conv8", 15552], "est_fps": 25720, "t_choose": 0.5, "t_place": 2.4, "t_all": 2.9, "exact": [1.0], "distinct": [213], "control": [0.3789]}
+{"name": "fv56", "layers": 10, "clusters": 1, "sc": 10, "bottleneck": ["conv3", 3456], "est_fps": 115741, "t_choose": 0.3, "t_place": 4.2, "t_all": 4.5, "exact": [1.0], "distinct": [189], "control": [0.498942]}
+{"name": "fv57", "refused": "layer conv8 (conv 3x3 stride 1, 12x49x8 -> 64): fused add: one input in full rows, the other in strips"}
+{"name": "x1", "refused": "layer precision_change0 (activation 1x1 stride 1, 9x33x16 -> 16): counter without formula"}
+{"name": "x11", "layers": 5, "clusters": 1, "sc": 11, "bottleneck": ["conv2", 18144], "est_fps": 22046, "t_choose": 0.2, "t_place": 3.8, "t_all": 3.9, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [9894], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "fv58", "layers": 8, "clusters": 1, "sc": 8, "bottleneck": ["conv5", 24192], "est_fps": 16534, "t_choose": 0.6, "t_place": 5.7, "t_all": 6.3, "exact": [1.0], "distinct": [217], "control": [0.34375]}
+{"name": "x16", "layers": 6, "clusters": 1, "sc": 13, "bottleneck": ["conv4", 55296], "est_fps": 7234, "t_choose": 0.3, "t_place": 5.1, "t_all": 5.3, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [14496], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "x8", "refused": "layer conv1 (conv 3x3 stride 1, 35x32x8 -> 64): order / groups never seen"}
+{"name": "fv59", "layers": 9, "clusters": 1, "sc": 9, "bottleneck": ["conv8", 63936], "est_fps": 6256, "t_choose": 0.7, "t_place": 7.0, "t_all": 7.7, "exact": [1.0], "distinct": [161], "control": [0.315878]}
+{"name": "x14", "layers": 5, "clusters": 1, "sc": 5, "bottleneck": ["conv2", 51840], "est_fps": 7716, "t_choose": 0.8, "t_place": 2.1, "t_all": 3.0, "exact": [1.0], "distinct": [145]}
+{"name": "x23", "layers": 6, "clusters": 1, "sc": 13, "bottleneck": ["conv2", 131328], "est_fps": 3046, "t_choose": 0.4, "t_place": 8.1, "t_all": 8.5, "exact": [1.0], "distinct": [171]}
+{"name": "x11", "layers": 5, "clusters": 1, "sc": 11, "bottleneck": ["conv2", 18144], "est_fps": 22046, "t_choose": 0.4, "t_place": 4.9, "t_all": 5.3, "exact": [1.0], "distinct": [9894], "control": [0.218615]}
+{"name": "x16", "layers": 6, "clusters": 1, "sc": 13, "bottleneck": ["conv4", 55296], "est_fps": 7234, "t_choose": 0.3, "t_place": 4.8, "t_all": 5.1, "exact": [1.0], "distinct": [14496], "control": [0.268012]}
+{"name": "x0", "layers": 5, "clusters": 1, "sc": 10, "bottleneck": ["dw1", 110592], "est_fps": 3617, "t_choose": 0.2, "t_place": 2.5, "t_all": 2.7, "exact": [1.0], "distinct": [6605], "control": [0.328003]}
+{"name": "x7", "layers": 4, "clusters": 1, "sc": 11, "bottleneck": ["dw1", 1105920], "est_fps": 362, "t_choose": 0.1, "t_place": 2.3, "t_all": 2.5, "exact": [1.0], "distinct": [15329], "control": [0.318063]}
+{"name": "lw0", "layers": 3, "clusters": 1, "sc": 10, "bottleneck": ["conv2", 64512], "est_fps": 6200, "t_choose": 0.5, "t_place": 3.2, "t_all": 3.7, "exact": [0.223214], "distinct": [213], "control": [0.220026]}
+{"name": "lw2", "layers": 3, "clusters": 1, "sc": 10, "bottleneck": ["conv2", 92160], "est_fps": 4340, "t_choose": 0.3, "t_place": 2.8, "t_all": 3.1, "exact": [0.292344], "distinct": [190], "control": [0.272656]}
+{"name": "lw3", "layers": 3, "clusters": 1, "sc": 12, "bottleneck": ["conv2", 49152], "est_fps": 8138, "t_choose": 0.2, "t_place": 1.9, "t_all": 2.1, "exact": [1.0], "distinct": [209], "control": [0.13923]}
+{"name": "lw0", "layers": 3, "clusters": 1, "sc": 10, "bottleneck": ["conv2", 64512], "est_fps": 6200, "t_choose": 0.5, "t_place": 3.0, "t_all": 3.4, "exact": [1.0], "distinct": [213], "control": [0.240274]}
+{"name": "lw4", "layers": 3, "clusters": 1, "sc": 10, "bottleneck": ["conv2", 276480], "est_fps": 1447, "t_choose": 0.9, "t_place": 3.4, "t_all": 4.3, "exact": [0.18571], "distinct": [194], "control": [0.120041]}
+{"name": "lw2", "layers": 3, "clusters": 1, "sc": 10, "bottleneck": ["conv2", 92160], "est_fps": 4340, "t_choose": 0.2, "t_place": 3.4, "t_all": 3.7, "exact": [0.304375], "distinct": [190], "control": [0.2825]}
+{"name": "lw1", "layers": 3, "clusters": 1, "sc": 9, "bottleneck": ["conv2", 103680], "est_fps": 3858, "t_choose": 0.5, "t_place": 2.6, "t_all": 3.1, "var": {"conv1": [[2, ["r1", 5, 0]], [true, "cons"]], "conv2": [[6, ["col", 1, 0]], [false, "cons"]], "conv3": [[1, ["r1", 2, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [198]}
+{"name": "lw2", "layers": 3, "clusters": 1, "sc": 10, "bottleneck": ["conv2", 92160], "est_fps": 4340, "t_choose": 0.3, "t_place": 3.1, "t_all": 3.4, "var": {"conv1": [[1, ["r1", 8, 0]], [true, "cons"]], "conv2": [[8, ["r1", 4, 0]], [false, "cons"]], "conv3": [[1, ["r1", 2, 0]], [false, "cons"]]}, "exact": [0.304375], "distinct": [190]}
+{"name": "lw3", "layers": 3, "clusters": 1, "sc": 12, "bottleneck": ["conv2", 49152], "est_fps": 8138, "t_choose": 0.2, "t_place": 1.9, "t_all": 2.1, "var": {"conv1": [[3, ["r1", 8, 0]], [false, "cons"]], "conv2": [[8, ["r1", 1, 0]], [false, "cons"]], "conv3": [[1, ["r1", 2, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [209]}
+{"name": "lw4", "layers": 3, "clusters": 1, "sc": 10, "bottleneck": ["conv2", 276480], "est_fps": 1447, "t_choose": 0.6, "t_place": 3.1, "t_all": 3.7, "var": {"conv1": [[1, ["r1", 8, 0]], [false, "cons"]], "conv2": [[8, ["col", 2, 0]], [false, "cons"]], "conv3": [[1, ["r1", 3, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [194]}
+{"name": "plain_m_8", "layers": 15, "clusters": 2, "sc": 87, "bottleneck": ["conv3", 460800], "est_fps": 868, "t_choose": 1.3, "t_place": 21.2, "t_all": 22.5, "exact": [1.0], "distinct": [223], "control": [0.009492]}
+{"name": "dws_m_8", "layers": 34, "clusters": 3, "sc": 48, "bottleneck": ["dw2", 460800], "est_fps": 868, "t_choose": 1.9, "t_place": 47.1, "t_all": 49.1, "exact": [1.0], "distinct": [228], "control": [0.011875]}
+{"name": "csp_m_8", "layers": 81, "clusters": 7, "sc": 286, "bottleneck": ["conv27", 1024000], "est_fps": 391, "t_choose": 3.8, "t_place": 80.4, "t_all": 84.3, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [229], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "dense_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "res_s_8", "layers": 24, "clusters": 2, "sc": 73, "bottleneck": ["conv3", 1179648], "est_fps": 339, "t_choose": 1.3, "t_place": 17.9, "t_all": 19.3, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [188], "control": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')"}
+{"name": "dense_m_8", "layers": 53, "clusters": 4, "sc": 64, "bottleneck": ["conv5", 2949120], "est_fps": 136, "t_choose": 1.4, "t_place": 34.1, "t_all": 35.6, "exact": [1.0], "distinct": [212], "control": [0.009033]}
+{"name": "res_s_8", "layers": 24, "clusters": 2, "sc": 73, "bottleneck": ["conv3", 1179648], "est_fps": 339, "t_choose": 2.9, "t_place": 20.8, "t_all": 23.8, "exact": [1.0], "distinct": [188]}
+{"name": "csp_m_8", "layers": 93, "clusters": 8, "sc": 303, "bottleneck": ["conv21", 1024000], "est_fps": 391, "t_choose": 29.1, "t_place": 93.5, "t_all": 122.7, "exact": [0.014531], "distinct": [229]}
+{"name": "hard_gelu_8", "layers": 11, "clusters": 2, "sc": 65, "bottleneck": ["conv6", 258048], "est_fps": 1550, "t_choose": 0.5, "t_place": 13.4, "t_all": 13.9, "exact": [1.0], "distinct": [166]}
+{"name": "dense_m_16", "layers": 54, "clusters": 5, "sc": 114, "bottleneck": ["conv5", 11796480], "est_fps": 34, "t_choose": 1.5, "t_place": 37.9, "t_all": 39.5, "exact": [9.2e-05], "distinct": [12915]}
+{"name": "dws_s_16", "layers": 19, "clusters": 2, "sc": 54, "bottleneck": ["dw2", 1016064], "est_fps": 394, "t_choose": 0.8, "t_place": 11.4, "t_all": 12.3, "exact": [1.0], "distinct": [18552]}
+{"name": "bott_s_8", "layers": 22, "clusters": 2, "sc": 37, "bottleneck": ["conv3", 147456], "est_fps": 2713, "t_choose": 1.1, "t_place": 11.3, "t_all": 12.4, "exact": [1.0], "distinct": [207]}
+{"name": "det_s_8", "layers": 36, "clusters": 3, "sc": 73, "bottleneck": ["conv13", 460800], "est_fps": 868, "t_choose": 3.1, "t_place": 19.8, "t_all": 22.9, "exact": [0.009938, 0.016816, 0.018531, 0.036113, 0.044805, 0.00875, 0.086563, 0.018459, 0.013279], "distinct": [215, 235, 158, 200, 218, 130, 221, 231, 219], "control": [0.006594, 0.013945, 0.007672, 0.017642, 0.000156, 0.004375, 0.0, 0.011073, 0.005953]}
+{"name": "fpn_s_8", "layers": 18, "clusters": 2, "sc": 38, "bottleneck": ["conv15", 294912], "est_fps": 1356, "t_choose": 1.3, "t_place": 13.2, "t_all": 14.5, "exact": [0.014381, 0.023956, 0.016645], "distinct": [211, 191, 208], "control": [0.015396, 0.00943, 0.012247]}
+{"name": "unet_s_8", "layers": 24, "clusters": 2, "sc": 26, "bottleneck": ["conv13", 1354752], "est_fps": 295, "t_choose": 1.3, "t_place": 9.1, "t_all": 10.5, "exact": [0.013615], "distinct": [237], "control": [0.007759]}
+{"name": "unet_s_16", "layers": 25, "clusters": 2, "sc": 39, "bottleneck": ["conv13", 5419008], "est_fps": 74, "t_choose": 1.3, "t_place": 17.9, "t_all": 19.2, "exact": [2.9e-05], "distinct": [23581], "control": [4.2e-05]}
+{"name": "unet_m_8", "refused": "cluster 2: no legal placement"}
+{"name": "rs1", "layers": 3, "clusters": 1, "sc": 5, "bottleneck": ["resize1", 10752], "est_fps": 37202, "t_choose": 0.4, "t_place": 2.4, "t_all": 2.8, "exact": [0.511789], "distinct": [181]}
+{"name": "rs2", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 13824], "est_fps": 28935, "t_choose": 0.9, "t_place": 1.8, "t_all": 2.7, "exact": [0.252581], "distinct": [201]}
+{"name": "rs4", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 9072], "est_fps": 44092, "t_choose": 0.0, "t_place": 1.7, "t_all": 1.8, "exact": [0.229477], "distinct": [197]}
+{"name": "rs5", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["resize1", 7680], "est_fps": 52083, "t_choose": 0.0, "t_place": 1.3, "t_all": 1.3, "exact": [0.284855], "distinct": [180]}
+{"name": "rs1", "layers": 3, "clusters": 1, "sc": 5, "bottleneck": ["resize1", 10752], "est_fps": 37202, "t_choose": 0.2, "t_place": 1.6, "t_all": 1.8, "exact": [0.511781], "distinct": [181]}
+{"name": "rs1", "layers": 3, "clusters": 1, "sc": 5, "bottleneck": ["resize1", 10752], "est_fps": 37202, "t_choose": 0.2, "t_place": 1.8, "t_all": 2.0, "exact": [1.0], "distinct": [181]}
+{"name": "rs2", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 13824], "est_fps": 28935, "t_choose": 0.5, "t_place": 1.3, "t_all": 1.8, "exact": [1.0], "distinct": [201]}
+{"name": "rs4", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 9072], "est_fps": 44092, "t_choose": 0.0, "t_place": 1.7, "t_all": 1.7, "exact": [1.0], "distinct": [197]}
+{"name": "rs5", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["resize1", 7680], "est_fps": 52083, "t_choose": 0.0, "t_place": 1.4, "t_all": 1.4, "exact": [1.0], "distinct": [180]}
+{"name": "det_s_8", "layers": 36, "clusters": 3, "sc": 73, "bottleneck": ["conv13", 460800], "est_fps": 868, "t_choose": 2.8, "t_place": 17.5, "t_all": 20.4, "exact": [0.042969, 0.008812, 0.040884, 0.016172, 0.097812, 0.021266, 0.015248, 0.0025, 0.020187], "distinct": [215, 235, 158, 200, 218, 130, 221, 231, 219]}
+{"name": "fpn_s_8", "layers": 18, "clusters": 2, "sc": 38, "bottleneck": ["conv15", 294912], "est_fps": 1356, "t_choose": 0.9, "t_place": 7.7, "t_all": 8.6, "exact": [0.016495, 0.023956, 0.024769], "distinct": [211, 191, 208]}
+{"name": "unet_s_8", "layers": 24, "clusters": 2, "sc": 26, "bottleneck": ["conv13", 1354752], "est_fps": 295, "t_choose": 0.9, "t_place": 5.8, "t_all": 6.7, "exact": [0.013933], "distinct": [237]}
+{"name": "rs3", "layers": 5, "clusters": 1, "sc": 5, "bottleneck": ["conv2", 46080], "est_fps": 8681, "t_choose": 0.4, "t_place": 2.9, "t_all": 3.3, "exact": [0.162923], "distinct": [3236]}
+{"name": "rs7", "layers": 4, "clusters": 1, "sc": 5, "bottleneck": ["conv2", 294912], "est_fps": 1356, "t_choose": 0.3, "t_place": 2.2, "t_all": 2.5, "exact": [0.344902], "distinct": [13330]}
+{"name": "fv45", "layers": 8, "clusters": 1, "sc": 9, "bottleneck": ["conv3", 138240], "est_fps": 2894, "t_choose": 0.8, "t_place": 4.1, "t_all": 4.9, "exact": [1.0], "distinct": [208]}
+{"name": "unet_s_8", "layers": 24, "clusters": 2, "sc": 26, "bottleneck": ["conv13", 1354752], "est_fps": 295, "t_choose": 1.1, "t_place": 10.0, "t_all": 11.2, "exact": [1.0], "distinct": [237]}
+{"name": "det_s_8", "layers": 36, "clusters": 3, "sc": 73, "bottleneck": ["conv13", 460800], "est_fps": 868, "t_choose": 3.0, "t_place": 23.6, "t_all": 26.6, "exact": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "distinct": [215, 235, 158, 200, 218, 130, 221, 231, 219]}
+{"name": "fpn_s_8", "layers": 18, "clusters": 2, "sc": 38, "bottleneck": ["conv15", 294912], "est_fps": 1356, "t_choose": 1.2, "t_place": 10.5, "t_all": 11.7, "exact": [1.0, 1.0, 1.0], "distinct": [211, 191, 208]}
+{"name": "csp_m_8", "layers": 93, "clusters": 8, "sc": 303, "bottleneck": ["conv21", 1024000], "est_fps": 391, "t_choose": 137.5, "t_place": 98.3, "t_all": 235.9, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [229]}
+{"name": "unet_s_16", "layers": 25, "clusters": 2, "sc": 39, "bottleneck": ["conv13", 5419008], "est_fps": 74, "t_choose": 1.4, "t_place": 20.8, "t_all": 22.2, "exact": [2.8e-05], "distinct": [23581]}
+{"name": "dense_m_16", "layers": 54, "clusters": 5, "sc": 114, "bottleneck": ["conv5", 11796480], "est_fps": 34, "t_choose": 1.3, "t_place": 45.4, "t_all": 46.7, "exact": [9.2e-05], "distinct": [12915]}
+{"name": "sz0", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 313344], "est_fps": 1277, "t_choose": 0.4, "t_place": 2.1, "t_all": 2.5, "exact": [0.228745], "distinct": [19006]}
+{"name": "sz1", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 405504], "est_fps": 986, "t_choose": 0.5, "t_place": 1.5, "t_all": 2.0, "exact": [0.106514], "distinct": [15679]}
+{"name": "sz2", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 350208], "est_fps": 1142, "t_choose": 0.6, "t_place": 2.2, "t_all": 2.8, "exact": [0.217613], "distinct": [16523]}
+{"name": "sz3", "layers": 2, "clusters": 1, "sc": 2, "bottleneck": ["conv2", 196608], "est_fps": 2035, "t_choose": 0.4, "t_place": 1.7, "t_all": 2.1, "exact": [1.0], "distinct": [192]}
+{"name": "sz4", "layers": 5, "clusters": 1, "sc": 5, "bottleneck": ["conv2__s0", 245760], "est_fps": 1628, "t_choose": 0.8, "t_place": 2.2, "t_all": 3.1, "exact": [1.0], "distinct": [13813]}
+{"name": "sy2", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 663552], "est_fps": 603, "t_choose": 0.4, "t_place": 5.5, "t_all": 5.9, "exact": [0.286522], "distinct": [17941]}
+{"name": "sz0", "layers": 3, "clusters": 1, "sc": 4, "bottleneck": ["conv2", 313344], "est_fps": 1277, "t_choose": 0.4, "t_place": 2.9, "t_all": 3.3, "exact": [0.228416], "distinct": [19006]}
+{"name": "sz4", "layers": 5, "clusters": 1, "sc": 5, "bottleneck": ["conv2__s0", 245760], "est_fps": 1628, "t_choose": 0.8, "t_place": 2.5, "t_all": 3.3, "exact": [1.0], "distinct": [13813]}
+{"name": "sy0", "layers": 3, "clusters": 1, "sc": 6, "bottleneck": ["conv2", 61440], "est_fps": 6510, "t_choose": 0.2, "t_place": 1.2, "t_all": 1.5, "exact": "HailoRTInvalidOperationException('Invalid operation. See hailort.log for more information')", "distinct": [14419]}
+{"name": "sy2", "layers": 3, "clusters": 1, "sc": 6, "bottleneck": ["conv2", 368640], "est_fps": 1085, "t_choose": 0.2, "t_place": 1.8, "t_all": 2.0, "exact": "HailoRTInvalidOperationException('Invalid operation. See hailort.log for more information')", "distinct": [17941]}
+{"name": "sy4", "layers": 5, "clusters": 1, "sc": 6, "bottleneck": ["conv3", 368640], "est_fps": 1085, "t_choose": 0.1, "t_place": 2.2, "t_all": 2.3, "exact": "HailoRTInvalidOperationException('Invalid operation. See hailort.log for more information')", "distinct": [19047]}
+{"name": "sz0", "layers": 4, "clusters": 1, "sc": 5, "bottleneck": ["conv2", 37800], "est_fps": 10582, "t_choose": 1.6, "t_place": 1.6, "t_all": 3.2, "exact": "HailoRTInvalidOperationException('Invalid operation. See hailort.log for more information')", "distinct": [187]}
+{"name": "sz1", "layers": 5, "clusters": 1, "sc": 7, "bottleneck": ["conv1", 2916], "est_fps": 137174, "t_choose": 0.8, "t_place": 4.1, "t_all": 4.8, "exact": "HailoRTInvalidOperationException('Invalid operation. See hailort.log for more information')", "distinct": [175]}
+{"name": "sz2", "layers": 5, "clusters": 1, "sc": 13, "bottleneck": ["conv2", 6912], "est_fps": 57870, "t_choose": 0.1, "t_place": 5.5, "t_all": 5.7, "exact": "HailoRTInvalidOperationException('Invalid operation. See hailort.log for more information')", "distinct": [133]}
+{"name": "dense_m_16", "layers": 54, "clusters": 5, "sc": 114, "bottleneck": ["conv5", 11796480], "est_fps": 34, "t_choose": 1.1, "t_place": 31.9, "t_all": 33.0, "exact": "HailoRTInvalidOperationException('Invalid operation. See hailort.log for more information')", "distinct": [12915]}
+{"name": "unet_s_16", "layers": 25, "clusters": 2, "sc": 39, "bottleneck": ["conv13", 5419008], "est_fps": 74, "t_choose": 1.1, "t_place": 16.3, "t_all": 17.4, "exact": "HailoRTInvalidOperationException('Invalid operation. See hailort.log for more information')", "distinct": [23581]}
+{"name": "hard_hswish_8", "layers": 11, "clusters": 2, "sc": 65, "bottleneck": ["conv6", 258048], "est_fps": 1550, "t_choose": 0.6, "t_place": 18.2, "t_all": 18.8, "exact": "HailoRTInvalidOperationException('Invalid operation. See hailort.log for more information')", "distinct": [44]}
+{"name": "hard_mish_8", "layers": 11, "clusters": 2, "sc": 65, "bottleneck": ["conv6", 258048], "est_fps": 1550, "t_choose": 0.6, "t_place": 19.2, "t_all": 19.9, "exact": "HailoRTInvalidOperationException('Invalid operation. See hailort.log for more information')", "distinct": [174]}
+{"name": "sy0", "layers": 3, "clusters": 1, "sc": 6, "bottleneck": ["conv2", 61440], "est_fps": 6510, "t_choose": 0.3, "t_place": 2.4, "t_all": 2.7, "exact": [1.0], "distinct": [14419]}
+{"name": "sy2", "layers": 3, "clusters": 1, "sc": 6, "bottleneck": ["conv2", 368640], "est_fps": 1085, "t_choose": 0.3, "t_place": 2.8, "t_all": 3.0, "exact": [1.0], "distinct": [17941]}
+{"name": "sy4", "layers": 5, "clusters": 1, "sc": 6, "bottleneck": ["conv3", 368640], "est_fps": 1085, "t_choose": 0.1, "t_place": 2.8, "t_all": 2.9, "exact": [1.0], "distinct": [19047]}
+{"name": "sz0", "layers": 4, "clusters": 1, "sc": 5, "bottleneck": ["conv2", 37800], "est_fps": 10582, "t_choose": 1.9, "t_place": 2.3, "t_all": 4.2, "exact": [1.0], "distinct": [187]}
+{"name": "sy0", "layers": 3, "clusters": 1, "sc": 6, "bottleneck": ["conv2", 61440], "est_fps": 6510, "t_choose": 0.3, "t_place": 1.9, "t_all": 2.2, "exact": [1.0], "distinct": [14419]}
+{"name": "sy2", "layers": 3, "clusters": 1, "sc": 6, "bottleneck": ["conv2", 368640], "est_fps": 1085, "t_choose": 0.2, "t_place": 1.8, "t_all": 2.0, "exact": [1.0], "distinct": [17941]}
+{"name": "sy4", "layers": 5, "clusters": 1, "sc": 6, "bottleneck": ["conv3", 368640], "est_fps": 1085, "t_choose": 0.1, "t_place": 2.7, "t_all": 2.8, "exact": [1.0], "distinct": [19047]}
+{"name": "sz0", "layers": 4, "clusters": 1, "sc": 5, "bottleneck": ["conv2", 37800], "est_fps": 10582, "t_choose": 1.8, "t_place": 1.2, "t_all": 3.0, "exact": [1.0], "distinct": [187]}
+{"name": "sz1", "layers": 5, "clusters": 1, "sc": 7, "bottleneck": ["conv1", 2916], "est_fps": 137174, "t_choose": 0.8, "t_place": 3.4, "t_all": 4.3, "exact": [1.0], "distinct": [175]}
+{"name": "sz2", "layers": 5, "clusters": 1, "sc": 13, "bottleneck": ["conv2", 6912], "est_fps": 57870, "t_choose": 0.1, "t_place": 3.7, "t_all": 3.8, "exact": [1.0], "distinct": [133]}
+{"name": "dense_m_16", "layers": 54, "clusters": 5, "sc": 114, "bottleneck": ["conv5", 11796480], "est_fps": 34, "t_choose": 0.8, "t_place": 37.9, "t_all": 38.8, "exact": [9.2e-05], "distinct": [12915]}
+{"name": "unet_s_16", "layers": 25, "clusters": 2, "sc": 39, "bottleneck": ["conv13", 5419008], "est_fps": 74, "t_choose": 0.9, "t_place": 12.3, "t_all": 13.1, "exact": [1.0], "distinct": [23581]}
+{"name": "hard_hswish_8", "layers": 11, "clusters": 2, "sc": 65, "bottleneck": ["conv6", 258048], "est_fps": 1550, "t_choose": 0.5, "t_place": 14.7, "t_all": 15.3, "exact": [1.0], "distinct": [44]}
+{"name": "hard_mish_8", "layers": 11, "clusters": 2, "sc": 65, "bottleneck": ["conv6", 258048], "est_fps": 1550, "t_choose": 0.6, "t_place": 20.3, "t_all": 20.8, "exact": [1.0], "distinct": [174]}
+{"name": "det_m_8", "refused": "no free lane between hub 1 and 0"}
+{"name": "pan_m_8", "layers": 88, "clusters": 7, "sc": 277, "bottleneck": ["conv21", 3115008], "est_fps": 128, "t_choose": 97.6, "t_place": 58.4, "t_all": 156.1, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [221, 212, 229, 220]}
+{"name": "bott_m_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "dws_s_16", "layers": 19, "clusters": 2, "sc": 54, "bottleneck": ["dw2", 1016064], "est_fps": 394, "t_choose": 0.8, "t_place": 9.4, "t_all": 10.2, "exact": [1.0], "distinct": [18552]}
+{"name": "res_s_8", "layers": 24, "clusters": 2, "sc": 81, "bottleneck": ["conv3", 1179648], "est_fps": 339, "t_choose": 2.0, "t_place": 20.9, "t_all": 22.9, "exact": [0.014984], "distinct": [188]}
+{"name": "res_s_8", "layers": 24, "clusters": 2, "sc": 81, "bottleneck": ["conv3", 1179648], "est_fps": 339, "t_choose": 5.4, "t_place": 18.7, "t_all": 24.1, "exact": [0.014984], "distinct": [188]}
+{"name": "csp_m_8", "layers": 93, "clusters": 8, "sc": 287, "bottleneck": ["conv21", 1024000], "est_fps": 391, "t_choose": 137.3, "t_place": 81.4, "t_all": 218.9, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [229]}
+{"name": "mv0", "layers": 5, "clusters": 1, "sc": 8, "bottleneck": ["conv1", 34560], "est_fps": 11574, "t_choose": 2.4, "t_place": 4.9, "t_all": 7.3, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [6405, 204]}
+{"name": "mv1", "layers": 4, "clusters": 1, "sc": 8, "bottleneck": ["conv1", 4608], "est_fps": 86806, "t_choose": 0.1, "t_place": 4.4, "t_all": 4.5, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [3998, 8801]}
+{"name": "mv2", "refused": "layer conv2__s0 (conv 1x1 stride 2, 24x10x16 -> 8): no writer for conv 1x1 stride 2"}
+{"name": "mv3", "layers": 5, "clusters": 1, "sc": 9, "bottleneck": ["conv1", 17280], "est_fps": 23148, "t_choose": 0.1, "t_place": 4.0, "t_all": 4.1, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [14809, 3857, 14214]}
+{"name": "mv4", "refused": "layer conv2__s0 (conv 1x1 stride 2, 16x16x16 -> 8): no writer for conv 1x1 stride 2"}
+{"name": "mv5", "refused": "16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; more than 4 outputs with 16 bit data"}
+{"name": "mv6", "refused": "16 bit data to the host: only a multiple of 8 channels"}
+{"name": "mv7", "layers": 4, "clusters": 1, "sc": 10, "bottleneck": ["conv2", 11520], "est_fps": 34722, "t_choose": 0.1, "t_place": 4.2, "t_all": 4.3, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [6169, 4580]}
+{"name": "mv0", "layers": 5, "clusters": 1, "sc": 8, "bottleneck": ["conv1", 34560], "est_fps": 11574, "t_choose": 1.9, "t_place": 4.7, "t_all": 6.6, "exact": [1.0, 1.0], "distinct": [6405, 204]}
+{"name": "res_s_8", "layers": 24, "clusters": 2, "sc": 81, "bottleneck": ["conv3", 1179648], "est_fps": 339, "t_choose": 7.3, "t_place": 48.3, "t_all": 55.6, "exact": [1.0], "distinct": [188]}
+{"name": "dense_m_16", "layers": 54, "clusters": 5, "sc": 114, "bottleneck": ["conv5", 11796480], "est_fps": 34, "t_choose": 1.5, "t_place": 98.2, "t_all": 99.7, "exact": [9.2e-05], "distinct": [12915]}
+{"name": "csp_m_8", "layers": 93, "clusters": 7, "sc": 287, "bottleneck": ["conv21", 1024000], "est_fps": 391, "t_choose": 41.6, "t_place": 243.0, "t_all": 284.7, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [229]}
+{"name": "pan_m_8", "layers": 88, "clusters": 7, "sc": 277, "bottleneck": ["conv21", 3115008], "est_fps": 128, "t_choose": 14.4, "t_place": 277.1, "t_all": 291.9, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [221, 212, 229, 220]}
+{"name": "bott_m_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "dense_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "res_t_16", "refused": "layer precision_change2 (activation 1x1 stride 1, 112x112x16 -> 16): program class"}
+{"name": "res_s_16", "refused": "layer precision_change2 (activation 1x1 stride 1, 128x128x32 -> 32): program class"}
+{"name": "bott_m_16", "refused": "layer precision_change2 (activation 1x1 stride 1, 160x160x64 -> 64): program class"}
+{"name": "dws_l_8", "refused": "layer dw22__i0__s0 (conv 1x1 stride 1, 8x8x768 -> 192): order / groups never seen"}
+{"name": "dense_s_mix", "layers": 32, "clusters": 2, "sc": 37, "bottleneck": ["conv4", 3612672], "est_fps": 111, "t_choose": 1.0, "t_place": 19.4, "t_all": 20.5, "exact": [0.936364], "distinct": [21230]}
+{"name": "dws_t_mix", "layers": 8, "clusters": 1, "sc": 16, "bottleneck": ["dw2", 451584], "est_fps": 886, "t_choose": 1.6, "t_place": 6.2, "t_all": 7.8, "exact": [1.0], "distinct": [20678]}
+{"name": "unet_m_8", "refused": "cluster 2: no legal placement"}
+{"name": "bott_s_mix", "refused": "layer precision_change2 (activation 1x1 stride 1, 128x128x32 -> 32): program class"}
+{"name": "unet_m_mix", "refused": "layer conv10 (conv 3x3 stride 1, 20x20x256 -> 256): its weights do not fit into 8 subclusters"}
+{"name": "dws_m_mix", "refused": "layer dw10 (conv 3x3 stride 1, 20x20x256 -> 256): its weights do not fit into 8 subclusters"}
+{"name": "res_m_mix", "refused": "layer conv3__r1 (concat 1x1 stride 1, 160x160x64 -> 128): no library for concat 1x1 stride 1 with a second input"}
+{"name": "largek_s_mix", "refused": "layer dw1__g0__g0 (dw 7x7 stride 2, 112x112x8 -> 8): 16 bit depthwise"}
+{"name": "fpn_m_mix", "refused": "layer conv7__s6 (conv 3x3 stride 1, 52x52x128 -> 8): program class"}
+{"name": "det_m_8", "refused": "no free lane between hub 1 and 0"}
+{"name": "res_t_16", "refused": "layer ew_add1__a (concat 1x1 stride 1, 112x112x16 -> 32): no library for concat 1x1 stride 1 with a second input"}
+{"name": "res_s_16", "refused": "layer ew_add5__a (concat 1x1 stride 1, 32x32x128 -> 256): no library for concat 1x1 stride 1 with a second input"}
+{"name": "bott_s_mix", "refused": "layer conv11__r1 (concat 1x1 stride 1, 64x64x64 -> 128): no library for concat 1x1 stride 1 with a second input"}
+{"name": "dense_s_mix", "layers": 32, "clusters": 2, "sc": 37, "bottleneck": ["conv4", 3612672], "est_fps": 111, "t_choose": 1.7, "t_place": 26.0, "t_all": 27.7, "exact": [0.942712], "distinct": [21230]}
+{"name": "bott_m_16", "refused": "layer conv31 (conv 3x3 stride 2, 40x40x256 -> 512): its weights do not fit into 8 subclusters"}
+{"name": "res_s_16", "refused": "layer ew_add5 (conv 1x1 stride 1, 32x32x256 -> 128): order / groups never seen"}
+{"name": "bott_s_mix", "refused": "layer conv11 (conv 1x1 stride 1, 64x64x272 -> 64): order / groups never seen"}
+{"name": "res_m_mix", "refused": "layer conv3 (conv 3x3 stride 1, 160x160x320 -> 64): its weights do not fit into 8 subclusters"}
+{"name": "res_t_16", "layers": 15, "clusters": 1, "sc": 26, "bottleneck": ["conv2", 903168], "est_fps": 443, "t_choose": 1.9, "t_place": 16.6, "t_all": 18.6, "exact": [0.000396], "distinct": [21369]}
+{"name": "yf0", "layers": 13, "clusters": 1, "sc": 24, "bottleneck": ["conv2__s0", 435456], "est_fps": 919, "t_choose": 0.7, "t_place": 13.9, "t_all": 14.6, "exact": [0.252558], "distinct": [15056]}
+{"name": "yf1", "layers": 11, "clusters": 1, "sc": 17, "bottleneck": ["conv2", 140800], "est_fps": 2841, "t_choose": 0.2, "t_place": 9.8, "t_all": 10.0, "exact": [0.564586], "distinct": [11813]}
+{"name": "yf0", "layers": 13, "clusters": 1, "sc": 24, "bottleneck": ["conv2__s0", 435456], "est_fps": 919, "t_choose": 0.7, "t_place": 11.1, "t_all": 11.9, "exact": [1.0], "distinct": [15056]}
+{"name": "yf1", "layers": 11, "clusters": 1, "sc": 17, "bottleneck": ["conv2", 140800], "est_fps": 2841, "t_choose": 0.3, "t_place": 8.2, "t_all": 8.5, "exact": [1.0], "distinct": [11813]}
+{"name": "res_t_16", "layers": 15, "clusters": 1, "sc": 26, "bottleneck": ["conv2", 903168], "est_fps": 443, "t_choose": 1.2, "t_place": 9.1, "t_all": 10.3, "exact": [1.0], "distinct": [21369]}
+{"name": "ye102", "layers": 5, "clusters": 1, "sc": 14, "bottleneck": ["conv2", 331776], "est_fps": 1206, "t_choose": 1.1, "t_place": 7.9, "t_all": 8.9, "exact": [1.0], "distinct": [14161]}
+{"name": "dense_s_mix", "layers": 32, "clusters": 2, "sc": 37, "bottleneck": ["conv4", 3612672], "est_fps": 111, "t_choose": 1.6, "t_place": 21.4, "t_all": 23.0, "exact": [1.0], "distinct": [21230]}
+{"name": "dense_m_16", "layers": 54, "clusters": 5, "sc": 114, "bottleneck": ["conv5", 11796480], "est_fps": 34, "t_choose": 1.1, "t_place": 88.5, "t_all": 89.6, "exact": [9.2e-05], "distinct": [12915]}
+{"name": "fpn_m_mix", "refused": "layer conv7__s6 (conv 3x3 stride 1, 52x52x128 -> 8): program class"}
+{"name": "csp_m_8", "layers": 93, "clusters": 7, "sc": 287, "bottleneck": ["conv21", 1024000], "est_fps": 391, "t_choose": 40.2, "t_place": 231.3, "t_all": 272.1, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [229]}
+{"name": "pan_m_8", "layers": 88, "clusters": 7, "sc": 277, "bottleneck": ["conv21", 3115008], "est_fps": 128, "t_choose": 13.7, "t_place": 293.5, "t_all": 307.3, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [221, 212, 229, 220]}
+{"name": "dws_m_mix", "refused": "layer dw10 (conv 3x3 stride 1, 20x20x256 -> 256): its weights do not fit into 8 subclusters"}
+{"name": "unet_m_8", "refused": "cluster 2: no legal placement"}
+{"name": "dense_m_16", "layers": 54, "clusters": 5, "sc": 114, "bottleneck": ["conv5", 11796480], "est_fps": 34, "t_choose": 1.6, "t_place": 103.7, "t_all": 105.4, "exact": [1.0], "distinct": [12915]}
+{"name": "det_m_8", "refused": "no free lane between hub 1 and 0"}
+{"name": "res_s_16", "layers": 63, "clusters": 5, "sc": 241, "bottleneck": ["conv2", 2359296], "est_fps": 170, "t_choose": 1.9, "t_place": 188.4, "t_all": 190.3, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [20201]}
+{"name": "bott_s_mix", "layers": 74, "clusters": 5, "sc": 88, "bottleneck": ["conv7", 1114112], "est_fps": 359, "t_choose": 19.8, "t_place": 100.1, "t_all": 119.9, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [20566]}
+{"name": "pan_m_8", "layers": 88, "clusters": 7, "sc": 277, "bottleneck": ["conv21", 3115008], "est_fps": 128, "t_choose": 16.7, "t_place": 425.0, "t_all": 441.9, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [221, 212, 229, 220]}
+{"name": "det_m_8", "refused": "cluster 2: no legal placement"}
+{"name": "csp_m_8", "layers": 93, "clusters": 7, "sc": 287, "bottleneck": ["conv21", 1024000], "est_fps": 391, "t_choose": 57.1, "t_place": 511.0, "t_all": 568.3, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [229]}
+{"name": "hard_gelu_16", "layers": 59, "clusters": 6, "sc": 281, "bottleneck": ["conv3", 1354752], "est_fps": 295, "t_choose": 409.8, "t_place": 389.2, "t_all": 799.7, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [11382]}
+{"name": "hard_dilated_8", "refused": "layer conv3 (conv): dilated kernel; layer conv4 (conv): dilated kernel; layer conv5 (conv): dilated kernel; layer conv7 (conv): dilated kernel; layer conv8 (conv): dilated kernel"}
+{"name": "csp_s_8", "layers": 24, "clusters": 2, "sc": 79, "bottleneck": ["conv4", 112896], "est_fps": 3543, "t_choose": 5.5, "t_place": 108.4, "t_all": 114.0, "exact": [1.0], "distinct": [234]}
+{"name": "bott_s_mix", "layers": 67, "clusters": 5, "sc": 81, "bottleneck": ["conv7", 1114112], "est_fps": 359, "t_choose": 24.2, "t_place": 100.6, "t_all": 124.8, "exact": [0.007904], "distinct": [20566]}
+{"name": "hard_gelu_16", "layers": 59, "clusters": 6, "sc": 281, "bottleneck": ["conv3", 1354752], "est_fps": 295, "t_choose": 348.3, "t_place": 174.3, "t_all": 523.1, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [11382]}
+{"name": "zm2", "layers": 4, "clusters": 1, "sc": 9, "bottleneck": ["conv2", 388800], "est_fps": 1029, "t_choose": 0.5, "t_place": 7.3, "t_all": 7.7, "exact": [1.0], "distinct": [12204]}
+{"name": "zm15", "layers": 6, "clusters": 1, "sc": 13, "bottleneck": ["conv2", 138240], "est_fps": 2894, "t_choose": 1.1, "t_place": 8.9, "t_all": 10.0, "exact": [0.232178], "distinct": [2346]}
+{"name": "bott_s_mix", "layers": 67, "clusters": 5, "sc": 81, "bottleneck": ["conv7", 1114112], "est_fps": 359, "t_choose": 23.4, "t_place": 65.9, "t_all": 89.3, "exact": [1.0], "distinct": [20566]}
+{"name": "zm43", "layers": 6, "clusters": 1, "sc": 27, "bottleneck": ["conv2", 1797120], "est_fps": 223, "t_choose": 1.1, "t_place": 20.5, "t_all": 21.6, "exact": [1.0], "distinct": [12874]}
+{"name": "zm7", "layers": 6, "clusters": 1, "sc": 9, "bottleneck": ["conv2", 685440], "est_fps": 584, "t_choose": 1.1, "t_place": 7.0, "t_all": 8.1, "exact": [1.0], "distinct": [16321]}
+{"name": "res_s_16", "layers": 63, "clusters": 5, "sc": 241, "bottleneck": ["conv2", 2359296], "est_fps": 170, "t_choose": 1.3, "t_place": 179.7, "t_all": 181.1, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [20201]}
+{"name": "hard_gelu_16", "layers": 59, "clusters": 6, "sc": 281, "bottleneck": ["conv3", 1354752], "est_fps": 295, "t_choose": 200.4, "t_place": 124.8, "t_all": 325.5, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [11382]}
+{"name": "zm15", "layers": 6, "clusters": 1, "sc": 13, "bottleneck": ["conv2", 138240], "est_fps": 2894, "t_choose": 0.5, "t_place": 6.6, "t_all": 7.2, "exact": [1.0], "distinct": [2346]}
+{"name": "zm37", "layers": 8, "clusters": 1, "sc": 15, "bottleneck": ["conv2", 921600], "est_fps": 434, "t_choose": 0.7, "t_place": 9.1, "t_all": 9.8, "exact": [1.0], "distinct": [7665]}
+{"name": "unet_m_mix", "refused": "layer conv11 (conv 3x3 stride 1, 40x40x384 -> 128): its weights do not fit into 8 subclusters"}
+{"name": "res_s_16", "layers": 35, "clusters": 3, "sc": 104, "bottleneck": ["conv2", 2359296], "est_fps": 170, "t_choose": 1.5, "t_place": 44.9, "t_all": 46.4, "exact": [1.0], "distinct": [20201]}
+{"name": "hard_gelu_16", "layers": 12, "clusters": 2, "sc": 61, "bottleneck": ["conv3", 1354752], "est_fps": 295, "t_choose": 0.8, "t_place": 47.9, "t_all": 48.8, "exact": [1.0], "distinct": [11382]}
+{"name": "dws_m_mix", "refused": "the net does not fit into 8 clusters"}
+{"name": "r84", "refused": "layer avgpool1 (avgpool 2x2 stride 2, 48x15x64 -> 64): no writer for avgpool 2x2 stride 2"}
+{"name": "e6", "layers": 5, "clusters": 1, "sc": 11, "bottleneck": ["conv1", 5184], "est_fps": 77160, "t_choose": 0.3, "t_place": 2.4, "t_all": 2.7, "exact": [0.506076], "distinct": [180]}
+{"name": "dense_l_mix", "refused": "layer maxpool4__g0__g0__g0__g0 (maxpool 2x2 stride 2, 24x24x8 -> 8): program class"}
+{"name": "e6", "layers": 5, "clusters": 1, "sc": 11, "bottleneck": ["conv1", 5184], "est_fps": 77160, "t_choose": 2.1, "t_place": 3.6, "t_all": 5.7, "exact": [1.0], "distinct": [180]}
+{"name": "e6_p3", "layers": 5, "clusters": 1, "sc": 11, "bottleneck": ["conv1", 5184], "est_fps": 77160, "t_choose": 0.1, "t_place": 3.8, "t_all": 3.8, "exact": [1.0], "distinct": [180]}
+{"name": "invres_m_8", "refused": "layer fc1 (dense): kernel 192x48 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 48x192 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 80x80: only nearest neighbour times 2; layer fc3 (dense): kernel 192x48 stride 1x1: only "}
+{"name": "plain_m_16", "refused": "cluster 3: placement not found in time"}
+{"name": "dws_l_8", "refused": "layer dw22__i0__s0 (conv 1x1 stride 1, 8x8x768 -> 192): order / groups never seen; program class"}
+{"name": "bott_m_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "dense_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "bott_m_16", "layers": 104, "clusters": 8, "sc": 201, "bottleneck": ["conv11", 4608000], "est_fps": 87, "t_choose": 126.1, "t_place": 111.9, "t_all": 238.0, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [18578]}
+{"name": "dense_m_8", "layers": 53, "clusters": 4, "sc": 64, "bottleneck": ["conv5", 2949120], "est_fps": 136, "t_choose": 3.5, "t_place": 42.8, "t_all": 46.4, "exact": [1.0], "distinct": [212]}
+{"name": "fpn_s_8", "layers": 18, "clusters": 2, "sc": 38, "bottleneck": ["conv15", 294912], "est_fps": 1356, "t_choose": 3.8, "t_place": 28.7, "t_all": 32.5, "exact": [1.0, 1.0, 1.0], "distinct": [211, 191, 208]}
+{"name": "dense_s_8", "layers": 18, "clusters": 2, "sc": 21, "bottleneck": ["conv4", 903168], "est_fps": 443, "t_choose": 4.0, "t_place": 11.7, "t_all": 15.7, "exact": [1.0], "distinct": [227]}
+{"name": "fpn_m_8", "layers": 75, "clusters": 6, "sc": 255, "bottleneck": ["conv24", 3115008], "est_fps": 128, "t_choose": 9.2, "t_place": 260.9, "t_all": 270.2, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [211, 196, 199, 215]}
+{"name": "unet_m_mix", "refused": "cluster 2: no legal placement"}
+{"name": "fpn_s_8", "layers": 18, "clusters": 2, "sc": 38, "bottleneck": ["conv15", 294912], "est_fps": 1356, "t_choose": 3.3, "t_place": 17.4, "t_all": 20.7, "exact": [1.0, 1.0, 1.0], "distinct": [211, 191, 208]}
+{"name": "fpn_s_8", "layers": 18, "clusters": 2, "sc": 38, "bottleneck": ["conv15", 294912], "est_fps": 1356, "t_choose": 4.0, "t_place": 16.6, "t_all": 20.6, "exact": [1.0, 1.0, 1.0], "distinct": [211, 191, 208]}
+{"name": "fpn_s_8", "layers": 18, "clusters": 2, "sc": 38, "bottleneck": ["conv15", 294912], "est_fps": 1356, "t_choose": 4.3, "t_place": 17.8, "t_all": 22.1, "exact": [1.0, 1.0, 1.0], "distinct": [211, 191, 208]}
+{"name": "csp_s_8", "layers": 24, "clusters": 6, "sc": 79, "bottleneck": ["conv4", 112896], "est_fps": 3543, "t_choose": 3.6, "t_place": 38.1, "t_all": 41.7, "exact": [1.0], "distinct": [234]}
+{"name": "unet_m_8", "refused": "cluster 2: no legal placement"}
+{"name": "fpn_s_8", "layers": 18, "clusters": 2, "sc": 38, "bottleneck": ["conv15", 294912], "est_fps": 1356, "t_choose": 4.1, "t_place": 20.2, "t_all": 24.3, "exact": [1.0, 1.0, 1.0], "distinct": [211, 191, 208]}
+{"name": "fpn_s_8", "layers": 18, "clusters": 2, "sc": 38, "bottleneck": ["conv15", 294912], "est_fps": 1356, "t_choose": 5.4, "t_place": 15.1, "t_all": 20.5, "exact": [1.0, 1.0, 1.0], "distinct": [211, 191, 208]}
+{"name": "dense_m_16", "layers": 33, "clusters": 3, "sc": 56, "bottleneck": ["conv5", 11796480], "est_fps": 34, "t_choose": 1.6, "t_place": 34.1, "t_all": 35.7, "exact": [1.0], "distinct": [12915]}
+{"name": "csp_s_8", "layers": 24, "clusters": 8, "sc": 79, "bottleneck": ["conv4", 112896], "est_fps": 3543, "t_choose": 5.6, "t_place": 32.4, "t_all": 38.0, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [234]}
+{"name": "dense_l_mix", "refused": "layer maxpool4__g0__g0__g0__g0 (maxpool 2x2 stride 2, 24x24x8 -> 8): program class"}
+{"name": "unet_l_8", "refused": "layer conv2 (concat 1x1 stride 1, 512x512x16 -> 32): a buffer would need too much memory"}
+{"name": "fpn_s_8", "layers": 18, "clusters": 6, "sc": 38, "bottleneck": ["conv15", 294912], "est_fps": 1356, "t_choose": 3.7, "t_place": 14.4, "t_all": 18.1, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [211, 191, 208]}
+{"name": "dense_s_8", "layers": 18, "clusters": 6, "sc": 21, "bottleneck": ["conv4", 903168], "est_fps": 443, "t_choose": 3.8, "t_place": 8.3, "t_all": 12.2, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [227]}
+{"name": "res_t_8", "layers": 7, "clusters": 4, "sc": 9, "bottleneck": ["conv3", 451584], "est_fps": 886, "t_choose": 5.9, "t_place": 6.4, "t_all": 12.3, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [207]}
+{"name": "plain_s_8", "layers": 6, "clusters": 6, "sc": 21, "bottleneck": ["conv3", 112896], "est_fps": 3543, "t_choose": 3.5, "t_place": 6.0, "t_all": 9.5, "exact": [1.0], "distinct": [205]}
+{"name": "dense_l_8", "layers": 58, "clusters": 4, "sc": 106, "bottleneck": ["conv7", 13934592], "est_fps": 29, "t_choose": 9.7, "t_place": 83.2, "t_all": 93.0, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [226]}
+{"name": "unet_s_8", "layers": 24, "clusters": 6, "sc": 26, "bottleneck": ["conv13", 1354752], "est_fps": 295, "t_choose": 2.5, "t_place": 9.4, "t_all": 11.9, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [237]}
+{"name": "dws_l_8", "refused": "no writable form of the net found"}
+{"name": "s40", "layers": 10, "clusters": 1, "sc": 13, "bottleneck": ["conv1", 43200], "est_fps": 9259, "t_choose": 1.2, "t_place": 4.1, "t_all": 5.3, "exact": [1.0], "distinct": [203]}
+{"name": "s1", "layers": 7, "clusters": 1, "sc": 8, "bottleneck": ["conv1", 221184], "est_fps": 1808, "t_choose": 2.7, "t_place": 2.5, "t_all": 5.2, "exact": [1.0], "distinct": [229]}
+{"name": "e3", "layers": 4, "clusters": 1, "sc": 4, "bottleneck": ["dw1", 72000], "est_fps": 5556, "t_choose": 0.2, "t_place": 2.6, "t_all": 2.8, "exact": [1.0], "distinct": [194]}
+{"name": "s40", "layers": 10, "clusters": 1, "sc": 13, "bottleneck": ["conv1", 43200], "est_fps": 9259, "t_choose": 1.2, "t_place": 4.1, "t_all": 5.4, "exact": [1.0], "distinct": [203]}
+{"name": "yf13", "layers": 11, "clusters": 1, "sc": 17, "bottleneck": ["conv2", 15360], "est_fps": 26042, "t_choose": 0.2, "t_place": 5.4, "t_all": 5.6, "exact": [1.0], "distinct": [6415]}
+{"name": "s40", "layers": 10, "clusters": 5, "sc": 13, "bottleneck": ["conv1", 43200], "est_fps": 9259, "t_choose": 1.2, "t_place": 2.7, "t_all": 3.9, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [203]}
+{"name": "v147", "layers": 5, "clusters": 1, "sc": 9, "bottleneck": ["conv2", 10368], "est_fps": 38580, "t_choose": 1.7, "t_place": 2.5, "t_all": 4.2, "exact": [1.0], "distinct": [177]}
+{"name": "s40", "layers": 10, "clusters": 4, "sc": 13, "bottleneck": ["conv1", 43200], "est_fps": 9259, "t_choose": 1.3, "t_place": 2.7, "t_all": 4.1, "exact": [1.0], "distinct": [203]}
+{"name": "s1", "layers": 7, "clusters": 7, "sc": 8, "bottleneck": ["conv1", 221184], "est_fps": 1808, "t_choose": 2.2, "t_place": 2.0, "t_all": 4.3, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [229]}
+{"name": "s1", "layers": 7, "clusters": 4, "sc": 8, "bottleneck": ["conv1", 221184], "est_fps": 1808, "t_choose": 2.2, "t_place": 2.2, "t_all": 4.4, "exact": [1.0], "distinct": [229]}
+{"name": "s1", "layers": 7, "clusters": 3, "sc": 8, "bottleneck": ["conv1", 221184], "est_fps": 1808, "t_choose": 2.3, "t_place": 2.0, "t_all": 4.3, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [229]}
+{"name": "bott_l_mix", "refused": "layer conv27__s0 (conv 3x3 stride 2, 128x128x256 -> 32): order / groups never seen; program class; ambiguous counter"}
+{"name": "bott_s_8", "layers": 22, "clusters": 2, "sc": 37, "bottleneck": ["conv3", 147456], "est_fps": 2713, "t_choose": 2.7, "t_place": 13.2, "t_all": 15.9, "exact": [1.0], "distinct": [207]}
+{"name": "bott_l_8", "refused": "layer conv43__i0 (conv 1x1 stride 1, 32x32x768 -> 384): order / groups never seen; program class"}
+{"name": "bott_m_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "bott_m_16", "layers": 104, "clusters": 8, "sc": 201, "bottleneck": ["conv11", 4608000], "est_fps": 87, "t_choose": 102.5, "t_place": 102.7, "t_all": 205.3, "exact": [1.0], "distinct": [18578]}
+{"name": "csp_m_8", "layers": 93, "clusters": 7, "sc": 287, "bottleneck": ["conv21", 1024000], "est_fps": 391, "t_choose": 29.8, "t_place": 125.2, "t_all": 155.2, "exact": [1.0], "distinct": [229]}
+{"name": "bott_s_mix", "layers": 50, "clusters": 4, "sc": 62, "bottleneck": ["conv7", 1114112], "est_fps": 359, "t_choose": 7.4, "t_place": 29.1, "t_all": 36.5, "exact": [1.0], "distinct": [20566]}
+{"name": "csp_s_8", "layers": 24, "clusters": 2, "sc": 79, "bottleneck": ["conv4", 112896], "est_fps": 3543, "t_choose": 3.5, "t_place": 28.8, "t_all": 32.3, "exact": [1.0], "distinct": [234]}
+{"name": "dense_l_mix", "refused": "layer maxpool4__g0__g0__g0__g0 (maxpool 2x2 stride 2, 24x24x8 -> 8): program class"}
+{"name": "dense_s_8", "layers": 18, "clusters": 2, "sc": 21, "bottleneck": ["conv4", 903168], "est_fps": 443, "t_choose": 3.1, "t_place": 10.4, "t_all": 13.4, "exact": [1.0], "distinct": [227]}
+{"name": "det_l_mix", "refused": "16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; more than one output with 16 bit data"}
+{"name": "det_s_16", "refused": "16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the h"}
+{"name": "dense_m_16", "layers": 33, "clusters": 3, "sc": 56, "bottleneck": ["conv5", 11796480], "est_fps": 34, "t_choose": 1.6, "t_place": 38.1, "t_all": 39.7, "exact": [1.0], "distinct": [12915]}
+{"name": "hard_dw5_8", "layers": 20, "clusters": 2, "sc": 25, "bottleneck": ["dw2", 1280000], "est_fps": 312, "t_choose": 2.3, "t_place": 30.4, "t_all": 32.7, "exact": [1.0], "distinct": [167]}
+{"name": "dense_s_mix", "layers": 30, "clusters": 2, "sc": 34, "bottleneck": ["conv4", 3612672], "est_fps": 111, "t_choose": 1.2, "t_place": 22.2, "t_all": 23.5, "exact": [1.0], "distinct": [21230]}
+{"name": "det_m_16", "refused": "16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the h"}
+{"name": "largek_s_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "det_s_8", "layers": 36, "clusters": 3, "sc": 73, "bottleneck": ["conv13", 460800], "est_fps": 868, "t_choose": 5.1, "t_place": 33.1, "t_all": 38.2, "exact": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "distinct": [215, 235, 158, 200, 218, 130, 221, 231, 219]}
+{"name": "hard_dw7_8", "refused": "no writable form of the net found"}
+{"name": "dws_m_8", "layers": 34, "clusters": 3, "sc": 48, "bottleneck": ["dw2", 460800], "est_fps": 868, "t_choose": 2.0, "t_place": 37.2, "t_all": 39.3, "exact": [1.0], "distinct": [228]}
+{"name": "dws_s_8", "layers": 14, "clusters": 1, "sc": 14, "bottleneck": ["dw2", 169344], "est_fps": 2362, "t_choose": 1.8, "t_place": 18.2, "t_all": 20.0, "exact": [1.0], "distinct": [210]}
+{"name": "fpn_l_16", "refused": "more than one output with 16 bit data"}
+{"name": "csp_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "fpn_m_mix", "refused": "layer conv10__s0 (conv 3x3 stride 2, 52x52x128 -> 16): order / groups never seen; program class"}
+{"name": "hard_concat4_16", "refused": "layer conv1 (conv): padding VALID with stride 4"}
+{"name": "hard_dilated_8", "refused": "layer conv3 (conv): dilated kernel; layer conv4 (conv): dilated kernel; layer conv5 (conv): dilated kernel; layer conv7 (conv): dilated kernel; layer conv8 (conv): dilated kernel"}
+{"name": "hard_dw7_16", "refused": "layer dw1__g0__g0 (dw 7x7 stride 2, 160x160x8 -> 8): 16 bit depthwise"}
+{"name": "hard_gelu_8", "layers": 11, "clusters": 2, "sc": 65, "bottleneck": ["conv6", 258048], "est_fps": 1550, "t_choose": 3.4, "t_place": 38.9, "t_all": 42.3, "exact": [1.0], "distinct": [166]}
+{"name": "hard_layernorm_8", "refused": "layer activation1 (activation): table function; layer activation2 (activation): table function; layer activation3 (activation): table function; layer activation4 (activation): table function"}
+{"name": "hard_se_global_16", "refused": "layer fc1 (dense): kernel 192x48 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 48x192 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 28x28: only nearest neighbour times 2; layer fc3 (dense): kernel 192x48 stride 1x1: only "}
+{"name": "dense_l_8", "layers": 58, "clusters": 4, "sc": 106, "bottleneck": ["conv7", 13934592], "est_fps": 29, "t_choose": 8.2, "t_place": 63.0, "t_all": 71.2, "exact": [1.0], "distinct": [226]}
+{"name": "hard_silu_8", "layers": 11, "clusters": 2, "sc": 65, "bottleneck": ["conv6", 258048], "est_fps": 1550, "t_choose": 5.5, "t_place": 52.2, "t_all": 57.7, "exact": [1.0], "distinct": [138]}
+{"name": "invres_l_8", "refused": "layer fc1 (dense): kernel 256x64 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 64x256 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 128x128: only nearest neighbour times 2; layer fc3 (dense): kernel 256x64 stride 1x1: onl"}
+{"name": "invres_m_mix", "refused": "layer fc1 (dense): kernel 192x48 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 48x192 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 80x80: only nearest neighbour times 2; layer fc3 (dense): kernel 192x48 stride 1x1: only "}
+{"name": "largek_l_8", "refused": "layer conv3__s0 (conv 7x7 stride 1, 112x112x64 -> 8): no writer for conv 7x7 stride 1"}
+{"name": "dense_m_8", "layers": 32, "clusters": 2, "sc": 43, "bottleneck": ["conv5", 2949120], "est_fps": 136, "t_choose": 5.6, "t_place": 20.8, "t_all": 26.4, "exact": [1.0], "distinct": [212]}
+{"name": "det_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "largek_m_8", "refused": "no writable form of the net found"}
+{"name": "pan_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "dws_l_8", "refused": "no writable form of the net found"}
+{"name": "dws_s_16", "layers": 15, "clusters": 1, "sc": 39, "bottleneck": ["dw2", 1016064], "est_fps": 394, "t_choose": 1.4, "t_place": 17.2, "t_all": 18.5, "exact": [1.0], "distinct": [18552]}
+{"name": "dws_t_mix", "layers": 8, "clusters": 1, "sc": 16, "bottleneck": ["dw2", 451584], "est_fps": 886, "t_choose": 1.5, "t_place": 7.5, "t_all": 8.9, "exact": [1.0], "distinct": [20678]}
+{"name": "pan_m_8", "layers": 84, "clusters": 7, "sc": 275, "bottleneck": ["conv21", 3115008], "est_fps": 128, "t_choose": 10.6, "t_place": 139.5, "t_all": 150.2, "exact": [1.0, 1.0, 1.0, 1.0], "distinct": [221, 212, 229, 220]}
+{"name": "fpn_m_8", "layers": 75, "clusters": 6, "sc": 255, "bottleneck": ["conv24", 3115008], "est_fps": 128, "t_choose": 9.4, "t_place": 131.4, "t_all": 141.0, "exact": [1.0, 1.0, 1.0, 1.0], "distinct": [211, 196, 199, 215]}
+{"name": "fpn_s_8", "layers": 18, "clusters": 2, "sc": 38, "bottleneck": ["conv15", 294912], "est_fps": 1356, "t_choose": 3.5, "t_place": 9.1, "t_all": 12.6, "exact": [1.0, 1.0, 1.0], "distinct": [211, 191, 208]}
+{"name": "hard_convT_8", "refused": "layer deconv1 (deconv 2x2 stride 2, 28x28x128 -> 64): no writer for deconv 2x2 stride 2"}
+{"name": "hard_dw5_8", "layers": 20, "clusters": 2, "sc": 25, "bottleneck": ["dw2", 1280000], "est_fps": 312, "t_choose": 1.5, "t_place": 27.2, "t_all": 28.7, "exact": [1.0], "distinct": [167]}
+{"name": "hard_gelu_16", "layers": 12, "clusters": 2, "sc": 61, "bottleneck": ["conv3", 1354752], "est_fps": 295, "t_choose": 1.1, "t_place": 57.3, "t_all": 58.4, "exact": [1.0], "distinct": [11382]}
+{"name": "det_m_8", "refused": "cluster 2: no legal placement"}
+{"name": "dws_l_16", "refused": "the net does not fit into 8 clusters"}
+{"name": "hard_hswish_8", "layers": 11, "clusters": 2, "sc": 65, "bottleneck": ["conv6", 258048], "est_fps": 1550, "t_choose": 3.2, "t_place": 38.1, "t_all": 41.3, "exact": [1.0], "distinct": [44]}
+{"name": "hard_pixunshuffle_8", "refused": "layer space_to_depth1 (space_to_depth 1x1 stride 1, 112x112x24 -> 96): no writer for space_to_depth 1x1 stride 1"}
+{"name": "plain_m_16", "layers": 12, "clusters": 3, "sc": 67, "bottleneck": ["conv3", 2764800], "est_fps": 145, "t_choose": 155.2, "t_place": 68.2, "t_all": 223.4, "exact": [1.0], "distinct": [18637]}
+{"name": "hard_shuffle_8", "layers": 15, "clusters": 1, "sc": 22, "bottleneck": ["dw1", 338688], "est_fps": 1181, "t_choose": 1.4, "t_place": 12.0, "t_all": 13.5, "exact": [1.0], "distinct": [209]}
+{"name": "hyb_s_8", "refused": "layer format_conversion1 (format_conversion 1x1 stride 1, 14x14x128 -> 128): no writer for format_conversion 1x1 stride 1"}
+{"name": "invres_m_8", "refused": "layer fc1 (dense): kernel 192x48 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 48x192 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 80x80: only nearest neighbour times 2; layer fc3 (dense): kernel 192x48 stride 1x1: only "}
+{"name": "invres_s_8", "refused": "layer fc1 (dense): kernel 96x24 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 24x96 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 56x56: only nearest neighbour times 2; layer fc3 (dense): kernel 96x24 stride 1x1: only squ"}
+{"name": "largek_m_16", "refused": "layer dw1__g0__g0 (dw 7x7 stride 2, 160x160x8 -> 8): 16 bit depthwise"}
+{"name": "largek_s_mix", "refused": "layer dw1__g0__g0 (dw 7x7 stride 2, 112x112x8 -> 8): 16 bit depthwise"}
+{"name": "pan_m_16", "refused": "more than one output with 16 bit data"}
+{"name": "plain_l_mix", "refused": "layer conv7__s6 (conv 3x3 stride 1, 64x64x256 -> 16): weights in L3 with strips as input; program class; order / groups never seen"}
+{"name": "plain_s_8", "layers": 6, "clusters": 1, "sc": 21, "bottleneck": ["conv3", 112896], "est_fps": 3543, "t_choose": 2.9, "t_place": 6.1, "t_all": 9.0, "exact": [1.0], "distinct": [205]}
+{"name": "res_m_mix", "refused": "layer conv23__s0 (conv 3x3 stride 1, 20x20x384 -> 24): program class; ambiguous counter"}
+{"name": "res_t_16", "layers": 15, "clusters": 1, "sc": 26, "bottleneck": ["conv2", 903168], "est_fps": 443, "t_choose": 1.3, "t_place": 13.2, "t_all": 14.5, "exact": [1.0], "distinct": [21369]}
+{"name": "unet_l_mix", "refused": "layer precision_change0 (activation 1x1 stride 1, 512x512x32 -> 32): a buffer would need too much memory"}
+{"name": "unet_s_16", "layers": 25, "clusters": 2, "sc": 30, "bottleneck": ["conv13", 5419008], "est_fps": 74, "t_choose": 1.0, "t_place": 23.4, "t_all": 24.4, "exact": [1.0], "distinct": [23581]}
+{"name": "res_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "res_s_16", "layers": 35, "clusters": 3, "sc": 104, "bottleneck": ["conv2", 2359296], "est_fps": 170, "t_choose": 1.3, "t_place": 48.4, "t_all": 49.8, "exact": [1.0], "distinct": [20201]}
+{"name": "res_t_8", "layers": 7, "clusters": 1, "sc": 9, "bottleneck": ["conv3", 451584], "est_fps": 886, "t_choose": 5.2, "t_place": 5.5, "t_all": 10.7, "exact": [1.0], "distinct": [207]}
+{"name": "zq0", "layers": 6, "clusters": 1, "sc": 12, "bottleneck": ["conv2", 103680], "est_fps": 3858, "t_choose": 0.8, "t_place": 6.6, "t_all": 7.6, "exact": "HardTimeout(child ended with -14)", "distinct": [14414, 14847]}
+{"name": "unet_m_8", "layers": 35, "clusters": 5, "sc": 82, "bottleneck": ["conv17", 5529600], "est_fps": 72, "t_choose": 151.8, "t_place": 45.6, "t_all": 197.6, "exact": [1.0], "distinct": [239]}
+{"name": "dws_m_mix", "refused": "cluster 7: placement not found in time"}
+{"name": "unet_s_8", "layers": 24, "clusters": 2, "sc": 26, "bottleneck": ["conv13", 1354752], "est_fps": 295, "t_choose": 3.1, "t_place": 12.0, "t_all": 15.1, "exact": [1.0], "distinct": [237]}
+{"name": "dws_t_8", "layers": 6, "clusters": 1, "sc": 7, "bottleneck": ["dw2", 112896], "est_fps": 3543, "t_choose": 2.3, "t_place": 4.1, "t_all": 6.4, "exact": [1.0], "distinct": [213]}
+{"name": "fpn_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "zq0", "layers": 6, "clusters": 1, "sc": 12, "bottleneck": ["conv2", 103680], "est_fps": 3858, "t_choose": 0.7, "t_place": 6.9, "t_all": 8.0, "exact": "HardTimeout(child ended with -14)", "distinct": [14414, 14847]}
+{"name": "fpn_s_16", "refused": "layer conv15__s0 (conv 3x3 stride 1, 64x64x64 -> 8): program class; order / groups never seen"}
+{"name": "hard_concat4_8", "refused": "layer conv1 (conv): padding VALID with stride 4"}
+{"name": "hard_dw5_16", "refused": "layer dw1__g0__g0 (dw 5x5 stride 2, 160x160x8 -> 8): 16 bit depthwise"}
+{"name": "zq3", "layers": 8, "clusters": 1, "sc": 19, "bottleneck": ["conv2", 34560], "est_fps": 11574, "t_choose": 0.7, "t_place": 9.9, "t_all": 10.9, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [9636, 5354, 1763]}
+{"name": "zq15", "layers": 10, "clusters": 1, "sc": 21, "bottleneck": ["conv2", 28800], "est_fps": 13889, "t_choose": 1.1, "t_place": 13.4, "t_all": 14.6, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [16014, 5534, 2831, 7345]}
+{"name": "zq3", "layers": 8, "clusters": 1, "sc": 19, "bottleneck": ["conv2", 34560], "est_fps": 11574, "t_choose": 0.8, "t_place": 8.7, "t_all": 9.9, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [9636, 5354, 1763]}
+{"name": "hard_dw7_8", "refused": "no writable form of the net found"}
+{"name": "hard_groupnorm_8", "refused": "layer resize1_spatial_layer_normalization1 (resize): resize nearest_neighbor 1x1 -> 224x224: only nearest neighbour times 2; layer resize1_spatial_variance_layer_normalization1 (resize): resize nearest_neighbor 1x1 -> 224x224: only nearest neighbour times 2; layer activation1 (activation): table fun"}
+{"name": "zq0", "layers": 6, "clusters": 1, "sc": 12, "bottleneck": ["conv2", 103680], "est_fps": 3858, "t_choose": 1.6, "t_place": 69.8, "t_all": 72.3, "exact": "HardTimeout(child ended with -14)", "distinct": [14414, 14847]}
+{"name": "hard_mish_8", "layers": 11, "clusters": 2, "sc": 65, "bottleneck": ["conv6", 258048], "est_fps": 1550, "t_choose": 10.4, "t_place": 329.3, "t_all": 339.7, "exact": [1.0], "distinct": [174]}
+{"name": "zq0", "layers": 6, "clusters": 1, "sc": 12, "bottleneck": ["conv2", 103680], "est_fps": 3858, "t_choose": 2.2, "t_place": 23.4, "t_all": 26.0, "exact": "HardTimeout(child ended with -14)", "distinct": [14414, 14847]}
+{"name": "hard_se_global_8", "refused": "layer fc1 (dense): kernel 192x48 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 48x192 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 28x28: only nearest neighbour times 2; layer fc3 (dense): kernel 192x48 stride 1x1: only "}
+{"name": "hyb_m_8", "refused": "layer format_conversion1 (format_conversion 1x1 stride 1, 20x20x256 -> 256): no writer for format_conversion 1x1 stride 1"}
+{"name": "invres_l_mix", "refused": "layer fc1 (dense): kernel 256x64 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 64x256 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 128x128: only nearest neighbour times 2; layer fc3 (dense): kernel 256x64 stride 1x1: onl"}
+{"name": "invres_s_16", "refused": "layer fc1 (dense): kernel 96x24 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 24x96 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 56x56: only nearest neighbour times 2; layer fc3 (dense): kernel 96x24 stride 1x1: only squ"}
+{"name": "largek_l_mix", "refused": "layer conv3__s0 (conv 7x7 stride 1, 112x112x64 -> 8): no writer for conv 7x7 stride 1"}
+{"name": "zq3", "layers": 8, "clusters": 1, "sc": 19, "bottleneck": ["conv2", 34560], "est_fps": 11574, "t_choose": 1.4, "t_place": 38.2, "t_all": 40.0, "exact": "HailoRTTimeout('Received a timeout - hailort has failed because a timeout had occurred')", "distinct": [9636, 5354, 1763]}
+{"name": "largek_s_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "pan_l_mix", "refused": "layer conv9__s9 (conv 3x3 stride 1, 80x80x256 -> 16): weights in L3 with strips as input; program class; order / groups never seen"}
+{"name": "plain_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "plain_m_8", "layers": 15, "clusters": 2, "sc": 87, "bottleneck": ["conv3", 460800], "est_fps": 868, "t_choose": 2.6, "t_place": 27.7, "t_all": 30.3, "exact": [0.00957], "distinct": [223]}
+{"name": "res_m_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "res_s_8", "layers": 24, "clusters": 2, "sc": 81, "bottleneck": ["conv3", 1179648], "est_fps": 339, "t_choose": 4.0, "t_place": 21.2, "t_all": 25.2, "exact": [1.0], "distinct": [188]}
+{"name": "plain_m_8", "layers": 15, "clusters": 2, "sc": 87, "bottleneck": ["conv3", 460800], "est_fps": 868, "t_choose": 2.1, "t_place": 28.2, "t_all": 30.4, "exact": [0.00957], "distinct": [223]}
+{"name": "unet_l_8", "refused": "layer conv2 (concat 1x1 stride 1, 512x512x16 -> 32): a buffer would need too much memory"}
+{"name": "unet_m_mix", "refused": "cluster 2: no legal placement"}
+{"name": "xf_t_8", "refused": "layer space_to_depth1 (space_to_depth 1x1 stride 1, 224x224x3 -> 768): no writer for space_to_depth 1x1 stride 1"}
+{"name": "zo139", "layers": 3, "clusters": 1, "sc": 3, "bottleneck": ["conv2", 24576], "est_fps": 16276, "t_choose": 0.2, "t_place": 1.2, "t_all": 1.5, "var": {"conv1": [[1, ["r1", 8, 0]], [true, "cons"]], "conv2": [[1, ["r1", 4, 0]], [false, "cons"]], "conv3": [[1, ["r1", 2, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [174]}
+{"name": "zp104", "layers": 6, "clusters": 1, "sc": 8, "bottleneck": ["conv2", 20480], "est_fps": 19531, "t_choose": 0.9, "t_place": 3.2, "t_all": 4.2, "var": {"conv1": [[1, ["r1", 8, 0]], [true, "cons"]], "conv2": [[1, ["r1", 4, 0]], [true, "cons"]], "conv3": [[1, ["r1", 8, 0]], [true, "cons"]], "conv4": [[2, ["r1", 4, 0]], [true, "cons"]], "conv5": [[2, ["r1", 8, 0]], [true, "cons"]], "conv6": [[1, ["r1", 2, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [209]}
+{"name": "zo3", "layers": 3, "clusters": 1, "sc": 10, "bottleneck": ["conv2", 18432], "est_fps": 21701, "t_choose": 0.8, "t_place": 5.3, "t_all": 6.1, "var": {"conv1": [[1, ["r1", 8, 0]], [false, "cons"]], "conv2": [[8, ["r1", 2, 0]], [false, "cons"]], "conv3": [[1, ["r1", 2, 0]], [false, "cons"]]}, "exact": [1.0], "distinct": [188]}
+{"name": "plain_m_8", "layers": 15, "clusters": 2, "sc": 87, "bottleneck": ["conv3", 460800], "est_fps": 868, "t_choose": 3.5, "t_place": 43.9, "t_all": 47.4, "exact": [1.0], "distinct": [223]}
+{"name": "res_s_8", "layers": 24, "clusters": 2, "sc": 81, "bottleneck": ["conv3", 1179648], "est_fps": 339, "t_choose": 2.9, "t_place": 34.7, "t_all": 37.6, "exact": [1.0], "distinct": [188]}
+{"name": "bott_m_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "bott_l_mix", "refused": "layer conv27__s0 (conv 3x3 stride 2, 128x128x256 -> 32): order / groups never seen; program class; ambiguous counter"}
+{"name": "bott_s_mix", "layers": 50, "clusters": 4, "sc": 62, "bottleneck": ["conv7", 1114112], "est_fps": 359, "t_choose": 5.3, "t_place": 19.0, "t_all": 24.3, "exact": [1.0], "distinct": [20566]}
+{"name": "dense_l_8", "layers": 58, "clusters": 4, "sc": 106, "bottleneck": ["conv7", 13934592], "est_fps": 29, "t_choose": 2.8, "t_place": 37.7, "t_all": 40.6, "exact": [1.0], "distinct": [226]}
+{"name": "dense_s_8", "layers": 18, "clusters": 2, "sc": 21, "bottleneck": ["conv4", 903168], "est_fps": 443, "t_choose": 4.3, "t_place": 10.0, "t_all": 14.4, "exact": [1.0], "distinct": [227]}
+{"name": "det_m_16", "refused": "16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the h"}
+{"name": "csp_m_8", "layers": 81, "clusters": 7, "sc": 353, "bottleneck": ["conv21", 512000], "est_fps": 781, "t_choose": 4.3, "t_place": 161.7, "t_all": 166.2, "exact": [1.0], "distinct": [229]}
+{"name": "bott_m_16", "layers": 104, "clusters": 8, "sc": 201, "bottleneck": ["conv11", 4608000], "est_fps": 87, "t_choose": 83.7, "t_place": 101.9, "t_all": 185.7, "exact": [1.0], "distinct": [18578]}
+{"name": "dws_l_16", "refused": "the net does not fit into 8 clusters"}
+{"name": "dws_s_16", "layers": 15, "clusters": 1, "sc": 39, "bottleneck": ["dw2", 1016064], "est_fps": 394, "t_choose": 0.9, "t_place": 16.4, "t_all": 17.3, "exact": [1.0], "distinct": [18552]}
+{"name": "fpn_l_16", "refused": "layer conv18__s0 (conv 3x3 stride 1, 20x20x256 -> 16): program class; ambiguous counter"}
+{"name": "dense_m_16", "layers": 33, "clusters": 3, "sc": 56, "bottleneck": ["conv5", 11796480], "est_fps": 34, "t_choose": 1.0, "t_place": 34.5, "t_all": 35.5, "exact": [1.0], "distinct": [12915]}
+{"name": "fpn_s_16", "refused": "layer conv15__s0 (conv 3x3 stride 1, 64x64x64 -> 8): program class; order / groups never seen"}
+{"name": "hard_convT_8", "refused": "layer deconv1 (deconv 2x2 stride 2, 28x28x128 -> 64): no writer for deconv 2x2 stride 2"}
+{"name": "bott_l_8", "refused": "layer conv53 (conv 3x3 stride 2, 32x32x768 -> 1024): its weights do not fit into 8 subclusters"}
+{"name": "hard_dw7_16", "refused": "layer dw1__g0__g0 (dw 7x7 stride 2, 160x160x8 -> 8): 16 bit depthwise"}
+{"name": "hard_groupnorm_8", "refused": "layer resize1_spatial_layer_normalization1 (resize): resize nearest_neighbor 1x1 -> 224x224: only nearest neighbour times 2; layer resize1_spatial_variance_layer_normalization1 (resize): resize nearest_neighbor 1x1 -> 224x224: only nearest neighbour times 2; layer activation1 (activation): table fun"}
+{"name": "hard_pixunshuffle_8", "refused": "layer space_to_depth1 (space_to_depth 1x1 stride 1, 112x112x24 -> 96): no writer for space_to_depth 1x1 stride 1"}
+{"name": "det_l_8", "refused": "layer conv25__s0 (conv 3x3 stride 1, 224x224x192 -> 16): program class; \"flag ('odd', 'i1p')=(('r1', 0), True) not seen\"; weights in L3 with strips as input"}
+{"name": "det_s_16", "refused": "16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the h"}
+{"name": "bott_s_8", "layers": 22, "clusters": 2, "sc": 37, "bottleneck": ["conv3", 147456], "est_fps": 2713, "t_choose": 3.4, "t_place": 14.4, "t_all": 17.8, "exact": [1.0], "distinct": [207]}
+{"name": "hard_silu_8", "layers": 11, "clusters": 2, "sc": 65, "bottleneck": ["conv6", 258048], "est_fps": 1550, "t_choose": 3.9, "t_place": 29.7, "t_all": 33.6, "exact": [1.0], "distinct": [138]}
+{"name": "invres_l_mix", "refused": "layer fc1 (dense): kernel 256x64 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 64x256 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 128x128: only nearest neighbour times 2; layer fc3 (dense): kernel 256x64 stride 1x1: onl"}
+{"name": "invres_s_8", "refused": "layer fc1 (dense): kernel 96x24 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 24x96 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 56x56: only nearest neighbour times 2; layer fc3 (dense): kernel 96x24 stride 1x1: only squ"}
+{"name": "csp_s_8", "layers": 24, "clusters": 2, "sc": 79, "bottleneck": ["conv4", 112896], "est_fps": 3543, "t_choose": 3.7, "t_place": 32.8, "t_all": 36.5, "exact": [1.0], "distinct": [234]}
+{"name": "dws_m_8", "layers": 34, "clusters": 3, "sc": 48, "bottleneck": ["dw2", 460800], "est_fps": 868, "t_choose": 2.4, "t_place": 45.6, "t_all": 48.0, "exact": [1.0], "distinct": [228]}
+{"name": "dws_t_8", "layers": 6, "clusters": 1, "sc": 7, "bottleneck": ["dw2", 112896], "est_fps": 3543, "t_choose": 1.7, "t_place": 3.4, "t_all": 5.1, "exact": [1.0], "distinct": [213]}
+{"name": "dense_m_8", "layers": 32, "clusters": 2, "sc": 43, "bottleneck": ["conv5", 2949120], "est_fps": 136, "t_choose": 4.1, "t_place": 19.2, "t_all": 23.3, "exact": [1.0], "distinct": [212]}
+{"name": "det_l_mix", "refused": "16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 8 bit outputs next to several 16 bit outputs"}
+{"name": "fpn_m_8", "refused": "layer conv22__s0 (conv 3x3 stride 1, 52x52x128 -> 8): \"flag ('odd', 'i1p')=(('r1', 0), True) not seen\"; program class"}
+{"name": "hard_concat4_16", "refused": "layer conv1 (conv): padding VALID with stride 4"}
+{"name": "hard_dw5_16", "refused": "layer dw1__g0__g0 (dw 5x5 stride 2, 160x160x8 -> 8): 16 bit depthwise"}
+{"name": "det_s_8", "layers": 36, "clusters": 3, "sc": 73, "bottleneck": ["conv13", 460800], "est_fps": 868, "t_choose": 4.6, "t_place": 32.3, "t_all": 36.9, "exact": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "distinct": [215, 235, 158, 200, 218, 130, 221, 231, 219]}
+{"name": "hard_gelu_16", "layers": 12, "clusters": 2, "sc": 61, "bottleneck": ["conv3", 1354752], "est_fps": 295, "t_choose": 0.8, "t_place": 35.8, "t_all": 36.6, "exact": [1.0], "distinct": [11382]}
+{"name": "hard_layernorm_8", "refused": "layer activation1 (activation): table function; layer activation2 (activation): table function; layer activation3 (activation): table function; layer activation4 (activation): table function"}
+{"name": "hard_se_global_8", "refused": "layer fc1 (dense): kernel 192x48 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 48x192 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 28x28: only nearest neighbour times 2; layer fc3 (dense): kernel 192x48 stride 1x1: only "}
+{"name": "hyb_s_8", "refused": "layer format_conversion1 (format_conversion 1x1 stride 1, 14x14x128 -> 128): no writer for format_conversion 1x1 stride 1"}
+{"name": "invres_m_mix", "refused": "layer fc1 (dense): kernel 192x48 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 48x192 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 80x80: only nearest neighbour times 2; layer fc3 (dense): kernel 192x48 stride 1x1: only "}
+{"name": "largek_l_mix", "refused": "layer conv3__s0 (conv 7x7 stride 1, 112x112x64 -> 8): no writer for conv 7x7 stride 1"}
+{"name": "largek_s_mix", "refused": "layer dw1__g0__g0 (dw 7x7 stride 2, 112x112x8 -> 8): 16 bit depthwise"}
+{"name": "largek_m_8", "refused": "no writable form of the net found"}
+{"name": "pan_l_mix", "refused": "8 bit outputs next to several 16 bit outputs"}
+{"name": "csp_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "pan_m_8", "refused": "layer conv20__s0 (conv 3x3 stride 1, 52x52x128 -> 8): \"flag ('odd', 'i1p')=(('r1', 0), True) not seen\"; program class"}
+{"name": "plain_l_mix", "refused": "layer conv11__s0 (conv 3x3 stride 1, 32x32x384 -> 24): program class; ambiguous counter"}
+{"name": "dense_l_mix", "refused": "layer maxpool4__g0__g0__g0__g0 (maxpool 2x2 stride 2, 24x24x8 -> 8): program class"}
+{"name": "plain_m_8", "layers": 15, "clusters": 2, "sc": 87, "bottleneck": ["conv3", 460800], "est_fps": 868, "t_choose": 5.2, "t_place": 46.9, "t_all": 52.1, "exact": [1.0], "distinct": [223]}
+{"name": "dense_s_mix", "layers": 30, "clusters": 2, "sc": 34, "bottleneck": ["conv4", 3612672], "est_fps": 111, "t_choose": 1.0, "t_place": 23.8, "t_all": 24.8, "exact": [1.0], "distinct": [21230]}
+{"name": "det_m_8", "refused": "layer conv20__s0 (conv 3x3 stride 1, 64x64x128 -> 8): \"flag ('odd', 'i1p')=(('r1', 0), True) not seen\"; program class"}
+{"name": "res_m_mix", "refused": "layer conv23__s0 (conv 3x3 stride 1, 20x20x384 -> 24): program class; ambiguous counter"}
+{"name": "res_t_8", "layers": 7, "clusters": 1, "sc": 9, "bottleneck": ["conv3", 451584], "est_fps": 886, "t_choose": 5.6, "t_place": 5.1, "t_all": 10.7, "exact": [1.0], "distinct": [207]}
+{"name": "res_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "res_s_8", "layers": 24, "clusters": 2, "sc": 81, "bottleneck": ["conv3", 1179648], "est_fps": 339, "t_choose": 7.4, "t_place": 59.4, "t_all": 66.9, "exact": [1.0], "distinct": [188]}
+{"name": "unet_l_mix", "refused": "layer precision_change0 (activation 1x1 stride 1, 512x512x32 -> 32): a buffer would need too much memory"}
+{"name": "unet_s_8", "layers": 24, "clusters": 2, "sc": 26, "bottleneck": ["conv13", 1354752], "est_fps": 295, "t_choose": 3.0, "t_place": 12.3, "t_all": 15.4, "exact": [1.0], "distinct": [237]}
+{"name": "dws_l_8", "refused": "no writable form of the net found"}
+{"name": "dws_s_8", "layers": 14, "clusters": 1, "sc": 14, "bottleneck": ["dw2", 169344], "est_fps": 2362, "t_choose": 2.1, "t_place": 14.9, "t_all": 16.9, "exact": [1.0], "distinct": [210]}
+{"name": "unet_m_mix", "refused": "cluster 2: no legal placement"}
+{"name": "fpn_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "fpn_s_8", "layers": 18, "clusters": 2, "sc": 38, "bottleneck": ["conv15", 294912], "est_fps": 1356, "t_choose": 3.7, "t_place": 12.6, "t_all": 16.4, "exact": [1.0, 1.0, 1.0], "distinct": [211, 191, 208]}
+{"name": "hard_dilated_8", "refused": "layer conv3 (conv): dilated kernel; layer conv4 (conv): dilated kernel; layer conv5 (conv): dilated kernel; layer conv7 (conv): dilated kernel; layer conv8 (conv): dilated kernel"}
+{"name": "dws_m_mix", "refused": "cluster 7: placement not found in time"}
+{"name": "dws_t_mix", "layers": 8, "clusters": 1, "sc": 16, "bottleneck": ["dw2", 451584], "est_fps": 886, "t_choose": 1.4, "t_place": 9.8, "t_all": 11.2, "exact": [1.0], "distinct": [20678]}
+{"name": "fpn_m_mix", "refused": "layer conv10__s0 (conv 3x3 stride 2, 52x52x128 -> 16): order / groups never seen; program class"}
+{"name": "hard_concat4_8", "refused": "layer conv1 (conv): padding VALID with stride 4"}
+{"name": "hard_dw5_8", "layers": 20, "clusters": 2, "sc": 22, "bottleneck": ["dw2", 1280000], "est_fps": 312, "t_choose": 2.1, "t_place": 26.3, "t_all": 28.4, "exact": [1.0], "distinct": [167]}
+{"name": "hard_gelu_8", "layers": 11, "clusters": 1, "sc": 55, "bottleneck": ["conv3", 726678], "est_fps": 550, "t_choose": 3.4, "t_place": 37.2, "t_all": 40.6, "exact": [1.0], "distinct": [166]}
+{"name": "hard_dw7_8", "refused": "no writable form of the net found"}
+{"name": "hard_mish_8", "layers": 11, "clusters": 1, "sc": 55, "bottleneck": ["conv3", 726678], "est_fps": 550, "t_choose": 3.8, "t_place": 37.4, "t_all": 41.3, "exact": [1.0], "distinct": [174]}
+{"name": "hard_shuffle_8", "layers": 15, "clusters": 1, "sc": 16, "bottleneck": ["dw1", 770762], "est_fps": 519, "t_choose": 3.0, "t_place": 15.5, "t_all": 18.5, "exact": [1.0], "distinct": [209]}
+{"name": "invres_l_8", "refused": "layer fc1 (dense): kernel 256x64 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 64x256 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 128x128: only nearest neighbour times 2; layer fc3 (dense): kernel 256x64 stride 1x1: onl"}
+{"name": "invres_s_16", "refused": "layer fc1 (dense): kernel 96x24 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 24x96 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 56x56: only nearest neighbour times 2; layer fc3 (dense): kernel 96x24 stride 1x1: only squ"}
+{"name": "hard_hswish_8", "layers": 11, "clusters": 1, "sc": 55, "bottleneck": ["conv3", 726678], "est_fps": 550, "t_choose": 5.6, "t_place": 56.4, "t_all": 62.1, "exact": [1.0], "distinct": [44]}
+{"name": "largek_m_16", "refused": "layer dw1__g0__g0 (dw 7x7 stride 2, 160x160x8 -> 8): 16 bit depthwise"}
+{"name": "hard_se_global_16", "refused": "layer fc1 (dense): kernel 192x48 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 48x192 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 28x28: only nearest neighbour times 2; layer fc3 (dense): kernel 192x48 stride 1x1: only "}
+{"name": "pan_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "plain_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "hyb_m_8", "refused": "layer format_conversion1 (format_conversion 1x1 stride 1, 20x20x256 -> 256): no writer for format_conversion 1x1 stride 1"}
+{"name": "invres_m_8", "refused": "layer fc1 (dense): kernel 192x48 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 48x192 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 80x80: only nearest neighbour times 2; layer fc3 (dense): kernel 192x48 stride 1x1: only "}
+{"name": "plain_s_8", "layers": 6, "clusters": 1, "sc": 18, "bottleneck": ["conv2", 192046], "est_fps": 2083, "t_choose": 3.6, "t_place": 5.9, "t_all": 9.5, "exact": [1.0], "distinct": [205]}
+{"name": "largek_l_8", "refused": "layer conv3__s0 (conv 7x7 stride 1, 112x112x64 -> 8): no writer for conv 7x7 stride 1"}
+{"name": "res_s_16", "layers": 35, "clusters": 3, "sc": 87, "bottleneck": ["conv2", 6737556], "est_fps": 59, "t_choose": 2.4, "t_place": 46.7, "t_all": 49.1, "exact": [1.0], "distinct": [20201]}
+{"name": "unet_l_8", "refused": "layer conv2 (concat 1x1 stride 1, 512x512x16 -> 32): a buffer would need too much memory"}
+{"name": "unet_s_16", "layers": 25, "clusters": 2, "sc": 28, "bottleneck": ["conv13", 15338868], "est_fps": 26, "t_choose": 2.7, "t_place": 17.7, "t_all": 20.4, "exact": [1.0], "distinct": [23581]}
+{"name": "largek_s_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "pan_m_16", "refused": "layer conv18__s0 (conv 3x3 stride 1, 13x13x128 -> 8): program class"}
+{"name": "fpn_m_8", "layers": 75, "clusters": 6, "sc": 247, "bottleneck": ["conv24", 6574694], "est_fps": 61, "t_choose": 38.4, "t_place": 148.4, "t_all": 186.9, "exact": [1.0, 1.0, 1.0, 1.0], "distinct": [211, 196, 199, 215]}
+{"name": "plain_m_8", "layers": 15, "clusters": 2, "sc": 83, "bottleneck": ["conv2", 774262], "est_fps": 517, "t_choose": 9.1, "t_place": 50.1, "t_all": 59.2, "exact": [1.0], "distinct": [223]}
+{"name": "plain_m_16", "layers": 12, "clusters": 3, "sc": 57, "bottleneck": ["conv3", 6161060], "est_fps": 65, "t_choose": 171.5, "t_place": 69.5, "t_all": 241.0, "exact": [1.0], "distinct": [18637]}
+{"name": "dws_m_8", "layers": 34, "clusters": 3, "sc": 48, "bottleneck": ["dw2", 1042170], "est_fps": 384, "t_choose": 3.2, "t_place": 55.0, "t_all": 58.3, "exact": [1.0], "distinct": [228]}
+{"name": "res_m_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "unet_m_8", "layers": 35, "clusters": 5, "sc": 83, "bottleneck": ["conv17", 6075780], "est_fps": 66, "t_choose": 208.1, "t_place": 37.8, "t_all": 246.0, "exact": [1.0], "distinct": [239]}
+{"name": "res_t_16", "layers": 15, "clusters": 1, "sc": 23, "bottleneck": ["conv2", 2605252], "est_fps": 154, "t_choose": 3.5, "t_place": 11.0, "t_all": 14.5, "exact": [1.0], "distinct": [21369]}
+{"name": "det_m_8", "refused": "cluster 2: no legal placement"}
+{"name": "dense_m_16", "layers": 33, "clusters": 3, "sc": 47, "bottleneck": ["conv5", 32886420], "est_fps": 12, "t_choose": 1.5, "t_place": 25.9, "t_all": 27.5, "exact": [1.0], "distinct": [12915]}
+{"name": "pan_m_8", "layers": 84, "clusters": 7, "sc": 265, "bottleneck": ["conv21", 6574694], "est_fps": 61, "t_choose": 29.4, "t_place": 111.9, "t_all": 141.5, "exact": [1.0, 1.0, 1.0, 1.0], "distinct": [221, 212, 229, 220]}
+{"name": "unet_m_8", "layers": 35, "clusters": 5, "sc": 83, "bottleneck": ["conv17", 6075780], "est_fps": 66, "t_choose": 151.3, "t_place": 28.1, "t_all": 179.4, "exact": [1.0], "distinct": [239]}
+{"name": "xf_t_8", "refused": "layer space_to_depth1 (space_to_depth 1x1 stride 1, 224x224x3 -> 768): no writer for space_to_depth 1x1 stride 1"}
+{"name": "res_m_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "fpn_s_8", "layers": 18, "clusters": 2, "sc": 29, "bottleneck": ["conv15", 949590], "est_fps": 421, "t_choose": 3.8, "t_place": 7.7, "t_all": 11.5, "exact": [1.0, 1.0, 1.0], "distinct": [211, 191, 208]}
+{"name": "dense_s_8", "layers": 18, "clusters": 2, "sc": 21, "bottleneck": ["conv4", 972040], "est_fps": 412, "t_choose": 8.8, "t_place": 7.6, "t_all": 16.4, "exact": [1.0], "distinct": [227]}
+{"name": "hard_dw5_8", "layers": 20, "clusters": 2, "sc": 22, "bottleneck": ["dw2", 1961595], "est_fps": 204, "t_choose": 1.6, "t_place": 18.1, "t_all": 19.7, "exact": [1.0], "distinct": [167]}
+{"name": "bott_m_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "hard_silu_8", "layers": 11, "clusters": 1, "sc": 55, "bottleneck": ["conv3", 726678], "est_fps": 550, "t_choose": 2.8, "t_place": 20.1, "t_all": 23.0, "exact": [1.0], "distinct": [138]}
+{"name": "res_s_16", "layers": 35, "clusters": 3, "sc": 87, "bottleneck": ["conv2", 6737556], "est_fps": 59, "t_choose": 1.5, "t_place": 31.5, "t_all": 33.0, "exact": [1.0], "distinct": [20201]}
+{"name": "res_t_16", "layers": 15, "clusters": 1, "sc": 23, "bottleneck": ["conv2", 2605252], "est_fps": 154, "t_choose": 2.4, "t_place": 7.9, "t_all": 10.4, "exact": [1.0], "distinct": [21369]}
+{"name": "csp_m_8", "layers": 81, "clusters": 7, "sc": 341, "bottleneck": ["conv2", 774262], "est_fps": 517, "t_choose": 12.0, "t_place": 106.3, "t_all": 118.4, "exact": [1.0], "distinct": [229]}
+{"name": "largek_s_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "bott_m_16", "layers": 104, "clusters": 8, "sc": 201, "bottleneck": ["conv11", 8146900], "est_fps": 49, "t_choose": 108.0, "t_place": 70.3, "t_all": 178.4, "exact": [1.0], "distinct": [18578]}
+{"name": "unet_m_mix", "refused": "cluster 2: no legal placement"}
+{"name": "dense_l_8", "layers": 58, "clusters": 4, "sc": 110, "bottleneck": ["conv7", 14280740], "est_fps": 28, "t_choose": 31.3, "t_place": 47.5, "t_all": 78.8, "exact": [1.0], "distinct": [226]}
+{"name": "dense_m_8", "layers": 32, "clusters": 2, "sc": 44, "bottleneck": ["conv5", 3071348], "est_fps": 130, "t_choose": 16.1, "t_place": 18.9, "t_all": 35.0, "exact": [1.0], "distinct": [212]}
+{"name": "dws_l_8", "refused": "no writable form of the net found"}
+{"name": "bott_s_mix", "layers": 50, "clusters": 4, "sc": 63, "bottleneck": ["conv8", 2024980], "est_fps": 198, "t_choose": 16.2, "t_place": 26.5, "t_all": 42.6, "exact": [1.0], "distinct": [20566]}
+{"name": "csp_s_8", "layers": 24, "clusters": 2, "sc": 56, "bottleneck": ["conv2", 192046], "est_fps": 2083, "t_choose": 7.0, "t_place": 28.8, "t_all": 35.8, "exact": [1.0], "distinct": [234]}
+{"name": "dws_s_16", "layers": 15, "clusters": 1, "sc": 32, "bottleneck": ["dw2", 2266060], "est_fps": 177, "t_choose": 1.3, "t_place": 12.5, "t_all": 13.8, "exact": [1.0], "distinct": [18552]}
+{"name": "hard_gelu_16", "layers": 12, "clusters": 1, "sc": 51, "bottleneck": ["conv3", 3015116], "est_fps": 133, "t_choose": 1.0, "t_place": 29.1, "t_all": 30.1, "exact": [1.0], "distinct": [11382]}
+{"name": "plain_m_16", "layers": 12, "clusters": 3, "sc": 57, "bottleneck": ["conv3", 6161060], "est_fps": 65, "t_choose": 134.3, "t_place": 43.8, "t_all": 178.1, "exact": [1.0], "distinct": [18637]}
+{"name": "res_s_8", "layers": 24, "clusters": 2, "sc": 79, "bottleneck": ["conv3", 1619234], "est_fps": 247, "t_choose": 10.9, "t_place": 25.2, "t_all": 36.1, "exact": [1.0], "distinct": [188]}
+{"name": "unet_s_16", "layers": 25, "clusters": 2, "sc": 28, "bottleneck": ["conv13", 15338868], "est_fps": 26, "t_choose": 2.3, "t_place": 20.5, "t_all": 22.8, "exact": [1.0], "distinct": [23581]}
+{"name": "fpn_m_mix", "refused": "layer conv10__s0 (conv 3x3 stride 2, 52x52x128 -> 16): order / groups never seen; program class"}
+{"name": "dws_m_mix", "refused": "cluster 7: placement not found in time"}
+{"name": "det_s_8", "layers": 36, "clusters": 3, "sc": 53, "bottleneck": ["conv13", 1484742], "est_fps": 269, "t_choose": 10.8, "t_place": 28.9, "t_all": 39.7, "exact": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "distinct": [215, 235, 158, 200, 218, 130, 221, 231, 219]}
+{"name": "dws_t_8", "layers": 6, "clusters": 1, "sc": 6, "bottleneck": ["dw2", 258058], "est_fps": 1550, "t_choose": 1.6, "t_place": 2.2, "t_all": 3.8, "exact": [1.0], "distinct": [213]}
+{"name": "plain_s_8", "layers": 6, "clusters": 1, "sc": 18, "bottleneck": ["conv2", 192046], "est_fps": 2083, "t_choose": 3.1, "t_place": 4.7, "t_all": 7.8, "exact": [1.0], "distinct": [205]}
+{"name": "res_t_8", "layers": 7, "clusters": 1, "sc": 8, "bottleneck": ["conv3", 658592], "est_fps": 607, "t_choose": 4.4, "t_place": 3.6, "t_all": 8.0, "exact": [1.0], "distinct": [207]}
+{"name": "dws_s_8", "layers": 14, "clusters": 1, "sc": 14, "bottleneck": ["dw2", 386234], "est_fps": 1036, "t_choose": 1.8, "t_place": 10.8, "t_all": 12.7, "exact": [1.0], "distinct": [210]}
+{"name": "bott_s_8", "layers": 22, "clusters": 2, "sc": 32, "bottleneck": ["conv8", 495894], "est_fps": 807, "t_choose": 5.5, "t_place": 15.2, "t_all": 20.7, "exact": [1.0], "distinct": [207]}
+{"name": "fpn_s_8", "layers": 18, "clusters": 2, "sc": 29, "bottleneck": ["conv15", 949590], "est_fps": 421, "t_choose": 6.3, "t_place": 14.5, "t_all": 20.8, "exact": [1.0, 1.0, 1.0], "distinct": [211, 191, 208]}
+{"name": "csp_s_8", "layers": 24, "clusters": 2, "sc": 56, "bottleneck": ["conv2", 192046], "est_fps": 2083, "t_choose": 4.3, "t_place": 23.5, "t_all": 27.8, "exact": [1.0], "distinct": [234]}
+{"name": "res_s_8", "layers": 24, "clusters": 2, "sc": 79, "bottleneck": ["conv3", 1619234], "est_fps": 247, "t_choose": 5.3, "t_place": 34.3, "t_all": 39.7, "exact": [1.0], "distinct": [188]}
+{"name": "unet_s_8", "layers": 24, "clusters": 2, "sc": 24, "bottleneck": ["conv13", 1574012], "est_fps": 254, "t_choose": 8.2, "t_place": 14.4, "t_all": 22.6, "exact": [1.0], "distinct": [237]}
+{"name": "hard_shuffle_8", "layers": 15, "clusters": 1, "sc": 16, "bottleneck": ["dw1", 770762], "est_fps": 519, "t_choose": 1.7, "t_place": 7.5, "t_all": 9.2, "exact": [1.0], "distinct": [209]}
+{"name": "dense_s_8", "layers": 18, "clusters": 2, "sc": 21, "bottleneck": ["conv4", 972040], "est_fps": 412, "t_choose": 3.7, "t_place": 8.4, "t_all": 12.2, "exact": [1.0], "distinct": [227]}
+{"name": "hard_silu_8", "layers": 11, "clusters": 1, "sc": 55, "bottleneck": ["conv3", 726678], "est_fps": 550, "t_choose": 3.8, "t_place": 27.0, "t_all": 30.8, "exact": [1.0], "distinct": [138]}
+{"name": "hard_dw5_8", "layers": 20, "clusters": 2, "sc": 22, "bottleneck": ["dw2", 1961595], "est_fps": 204, "t_choose": 2.1, "t_place": 25.5, "t_all": 27.6, "exact": [1.0], "distinct": [167]}
+{"name": "det_s_8", "layers": 36, "clusters": 3, "sc": 53, "bottleneck": ["conv13", 1484742], "est_fps": 269, "t_choose": 6.3, "t_place": 24.7, "t_all": 31.0, "exact": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "distinct": [215, 235, 158, 200, 218, 130, 221, 231, 219]}
+{"name": "plain_m_8", "layers": 15, "clusters": 2, "sc": 83, "bottleneck": ["conv2", 774262], "est_fps": 517, "t_choose": 4.2, "t_place": 44.0, "t_all": 48.2, "exact": [1.0], "distinct": [223]}
+{"name": "dws_m_8", "layers": 34, "clusters": 3, "sc": 48, "bottleneck": ["dw2", 1042170], "est_fps": 384, "t_choose": 2.7, "t_place": 43.6, "t_all": 46.3, "exact": [1.0], "distinct": [228]}
+{"name": "hard_gelu_8", "layers": 11, "clusters": 1, "sc": 55, "bottleneck": ["conv3", 726678], "est_fps": 550, "t_choose": 4.4, "t_place": 33.5, "t_all": 38.0, "exact": [1.0], "distinct": [166]}
+{"name": "hard_hswish_8", "layers": 11, "clusters": 1, "sc": 55, "bottleneck": ["conv3", 726678], "est_fps": 550, "t_choose": 5.1, "t_place": 38.3, "t_all": 43.4, "exact": [1.0], "distinct": [44]}
+{"name": "fpn_m_8", "layers": 75, "clusters": 6, "sc": 247, "bottleneck": ["conv24", 6574694], "est_fps": 61, "t_choose": 17.0, "t_place": 143.7, "t_all": 161.0, "exact": [1.0, 1.0, 1.0, 1.0], "distinct": [211, 196, 199, 215]}
+{"name": "hard_mish_8", "layers": 11, "clusters": 1, "sc": 55, "bottleneck": ["conv3", 726678], "est_fps": 550, "t_choose": 5.2, "t_place": 37.1, "t_all": 42.3, "exact": [1.0], "distinct": [174]}
+{"name": "pan_m_8", "layers": 84, "clusters": 7, "sc": 265, "bottleneck": ["conv21", 6574694], "est_fps": 61, "t_choose": 19.1, "t_place": 175.1, "t_all": 194.3, "exact": [1.0, 1.0, 1.0, 1.0], "distinct": [221, 212, 229, 220]}
+{"name": "res_t_16", "layers": 15, "clusters": 1, "sc": 23, "bottleneck": ["conv2", 2605252], "est_fps": 154, "t_choose": 2.6, "t_place": 15.5, "t_all": 18.1, "exact": [1.0], "distinct": [21369]}
+{"name": "unet_m_8", "layers": 35, "clusters": 5, "sc": 83, "bottleneck": ["conv17", 6075780], "est_fps": 66, "t_choose": 162.2, "t_place": 46.9, "t_all": 209.2, "exact": [1.0], "distinct": [239]}
+{"name": "dense_m_8", "layers": 32, "clusters": 2, "sc": 44, "bottleneck": ["conv5", 3071348], "est_fps": 130, "t_choose": 5.0, "t_place": 25.0, "t_all": 30.1, "exact": [1.0], "distinct": [212]}
+{"name": "dws_t_mix", "layers": 8, "clusters": 1, "sc": 15, "bottleneck": ["dw2", 1286508], "est_fps": 311, "t_choose": 1.5, "t_place": 6.1, "t_all": 7.6, "exact": [1.0], "distinct": [20678]}
+{"name": "dws_s_16", "layers": 15, "clusters": 1, "sc": 32, "bottleneck": ["dw2", 2266060], "est_fps": 177, "t_choose": 1.3, "t_place": 11.9, "t_all": 13.2, "exact": [1.0], "distinct": [18552]}
+{"name": "csp_m_8", "layers": 81, "clusters": 7, "sc": 341, "bottleneck": ["conv2", 774262], "est_fps": 517, "t_choose": 7.8, "t_place": 193.8, "t_all": 201.8, "exact": [1.0], "distinct": [229]}
+{"name": "unet_s_16", "layers": 25, "clusters": 2, "sc": 28, "bottleneck": ["conv13", 15338868], "est_fps": 26, "t_choose": 2.4, "t_place": 21.3, "t_all": 23.8, "exact": [1.0], "distinct": [23581]}
+{"name": "dense_s_mix", "layers": 30, "clusters": 2, "sc": 33, "bottleneck": ["conv4", 10110148], "est_fps": 40, "t_choose": 1.4, "t_place": 19.1, "t_all": 20.5, "exact": [1.0], "distinct": [21230]}
+{"name": "res_s_16", "layers": 35, "clusters": 3, "sc": 87, "bottleneck": ["conv2", 6737556], "est_fps": 59, "t_choose": 2.1, "t_place": 41.8, "t_all": 43.9, "exact": [1.0], "distinct": [20201]}
+{"name": "bott_s_mix", "layers": 50, "clusters": 4, "sc": 63, "bottleneck": ["conv8", 2024980], "est_fps": 198, "t_choose": 12.6, "t_place": 25.9, "t_all": 38.5, "exact": [1.0], "distinct": [20566]}
+{"name": "hard_gelu_16", "layers": 12, "clusters": 1, "sc": 51, "bottleneck": ["conv3", 3015116], "est_fps": 133, "t_choose": 0.9, "t_place": 31.2, "t_all": 32.2, "exact": [1.0], "distinct": [11382]}
+{"name": "dense_m_16", "layers": 33, "clusters": 3, "sc": 47, "bottleneck": ["conv5", 32886420], "est_fps": 12, "t_choose": 1.5, "t_place": 32.2, "t_all": 33.7, "exact": [1.0], "distinct": [12915]}
+{"name": "dense_l_8", "layers": 58, "clusters": 4, "sc": 110, "bottleneck": ["conv7", 14280740], "est_fps": 28, "t_choose": 5.6, "t_place": 51.4, "t_all": 57.0, "exact": [1.0], "distinct": [226]}
+{"name": "plain_m_16", "layers": 12, "clusters": 3, "sc": 57, "bottleneck": ["conv3", 6161060], "est_fps": 65, "t_choose": 121.8, "t_place": 57.8, "t_all": 179.6, "exact": [1.0], "distinct": [18637]}
+{"name": "csp_l_8", "refused": "layer concat7: 6 readers of 1920 channels"}
+{"name": "bott_m_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "det_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "dense_l_mix", "refused": "layer maxpool4__g0__g0__g0__g0 (maxpool 2x2 stride 2, 24x24x8 -> 8): program class"}
+{"name": "bott_m_16", "layers": 104, "clusters": 8, "sc": 201, "bottleneck": ["conv11", 8146900], "est_fps": 49, "t_choose": 141.9, "t_place": 105.0, "t_all": 247.0, "exact": [1.0], "distinct": [18578]}
+{"name": "bott_l_8", "refused": "layer conv53 (conv 3x3 stride 2, 32x32x768 -> 1024): its weights do not fit into 8 subclusters"}
+{"name": "dws_t_8", "layers": 6, "clusters": 1, "sc": 6, "bottleneck": ["dw2", 258058], "est_fps": 1550, "t_choose": 3.0, "t_place": 3.9, "t_all": 6.8, "exact": [1.0], "distinct": [213]}
+{"name": "plain_s_8", "layers": 6, "clusters": 1, "sc": 18, "bottleneck": ["conv2", 192046], "est_fps": 2083, "t_choose": 6.4, "t_place": 9.0, "t_all": 15.4, "exact": [1.0], "distinct": [205]}
+{"name": "res_t_8", "layers": 7, "clusters": 1, "sc": 8, "bottleneck": ["conv3", 658592], "est_fps": 607, "t_choose": 9.1, "t_place": 7.0, "t_all": 16.1, "exact": [1.0], "distinct": [207]}
+{"name": "dws_s_8", "layers": 14, "clusters": 1, "sc": 14, "bottleneck": ["dw2", 386234], "est_fps": 1036, "t_choose": 4.0, "t_place": 18.5, "t_all": 22.5, "exact": [1.0], "distinct": [210]}
+{"name": "bott_s_8", "layers": 22, "clusters": 2, "sc": 32, "bottleneck": ["conv8", 495894], "est_fps": 807, "t_choose": 5.5, "t_place": 17.1, "t_all": 22.6, "exact": [1.0], "distinct": [207]}
+{"name": "fpn_s_8", "layers": 18, "clusters": 2, "sc": 29, "bottleneck": ["conv15", 949590], "est_fps": 421, "t_choose": 6.1, "t_place": 15.3, "t_all": 21.4, "exact": [1.0, 1.0, 1.0], "distinct": [211, 191, 208]}
+{"name": "csp_s_8", "layers": 24, "clusters": 2, "sc": 56, "bottleneck": ["conv2", 192046], "est_fps": 2083, "t_choose": 5.8, "t_place": 25.7, "t_all": 31.5, "exact": [1.0], "distinct": [234]}
+{"name": "res_s_8", "layers": 24, "clusters": 2, "sc": 79, "bottleneck": ["conv3", 1619234], "est_fps": 247, "t_choose": 9.3, "t_place": 45.9, "t_all": 55.2, "exact": [1.0], "distinct": [188]}
+{"name": "hard_shuffle_8", "layers": 15, "clusters": 1, "sc": 16, "bottleneck": ["dw1", 770762], "est_fps": 519, "t_choose": 2.5, "t_place": 14.9, "t_all": 17.4, "exact": [1.0], "distinct": [209]}
+{"name": "unet_s_8", "layers": 24, "clusters": 2, "sc": 24, "bottleneck": ["conv13", 1574012], "est_fps": 254, "t_choose": 11.1, "t_place": 15.9, "t_all": 27.0, "exact": [1.0], "distinct": [237]}
+{"name": "dense_s_8", "layers": 18, "clusters": 2, "sc": 21, "bottleneck": ["conv4", 972040], "est_fps": 412, "t_choose": 6.8, "t_place": 15.8, "t_all": 22.6, "exact": [1.0], "distinct": [227]}
+{"name": "hard_silu_8", "layers": 11, "clusters": 1, "sc": 55, "bottleneck": ["conv3", 726678], "est_fps": 550, "t_choose": 6.4, "t_place": 84.9, "t_all": 91.3, "exact": [1.0], "distinct": [138]}
+{"name": "hard_dw5_8", "layers": 20, "clusters": 2, "sc": 22, "bottleneck": ["dw2", 1961595], "est_fps": 204, "t_choose": 3.3, "t_place": 42.1, "t_all": 45.4, "exact": [1.0], "distinct": [167]}
+{"name": "det_s_8", "layers": 36, "clusters": 3, "sc": 53, "bottleneck": ["conv13", 1484742], "est_fps": 269, "t_choose": 9.0, "t_place": 47.4, "t_all": 56.4, "exact": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "distinct": [215, 235, 158, 200, 218, 130, 221, 231, 219]}
+{"name": "plain_m_8", "layers": 15, "clusters": 2, "sc": 83, "bottleneck": ["conv2", 774262], "est_fps": 517, "t_choose": 7.5, "t_place": 102.3, "t_all": 109.9, "exact": [1.0], "distinct": [223]}
+{"name": "dws_m_8", "layers": 34, "clusters": 3, "sc": 48, "bottleneck": ["dw2", 1042170], "est_fps": 384, "t_choose": 5.4, "t_place": 63.9, "t_all": 69.4, "exact": [1.0], "distinct": [228]}
+{"name": "fpn_m_8", "layers": 75, "clusters": 6, "sc": 247, "bottleneck": ["conv24", 6574694], "est_fps": 61, "t_choose": 21.2, "t_place": 249.0, "t_all": 270.4, "exact": [1.0, 1.0, 1.0, 1.0], "distinct": [211, 196, 199, 215]}
+{"name": "unet_m_8", "layers": 35, "clusters": 5, "sc": 83, "bottleneck": ["conv17", 6075780], "est_fps": 66, "t_choose": 244.8, "t_place": 73.1, "t_all": 318.0, "exact": [1.0], "distinct": [239]}
+{"name": "hard_gelu_8", "layers": 11, "clusters": 1, "sc": 55, "bottleneck": ["conv3", 726678], "est_fps": 550, "t_choose": 5.2, "t_place": 61.8, "t_all": 67.1, "exact": [1.0], "distinct": [166]}
+{"name": "pan_m_8", "layers": 84, "clusters": 7, "sc": 265, "bottleneck": ["conv21", 6574694], "est_fps": 61, "t_choose": 25.3, "t_place": 278.3, "t_all": 303.8, "exact": [1.0, 1.0, 1.0, 1.0], "distinct": [221, 212, 229, 220]}
+{"name": "csp_m_8", "layers": 81, "clusters": 7, "sc": 341, "bottleneck": ["conv2", 774262], "est_fps": 517, "t_choose": 10.5, "t_place": 288.9, "t_all": 299.7, "exact": [1.0], "distinct": [229]}
+{"name": "hard_hswish_8", "layers": 11, "clusters": 1, "sc": 55, "bottleneck": ["conv3", 726678], "est_fps": 550, "t_choose": 5.3, "t_place": 62.2, "t_all": 67.6, "exact": [1.0], "distinct": [44]}
+{"name": "res_t_16", "layers": 15, "clusters": 1, "sc": 23, "bottleneck": ["conv2", 2605252], "est_fps": 154, "t_choose": 2.4, "t_place": 16.3, "t_all": 18.7, "exact": [1.0], "distinct": [21369]}
+{"name": "dense_m_8", "layers": 32, "clusters": 2, "sc": 44, "bottleneck": ["conv5", 3071348], "est_fps": 130, "t_choose": 7.4, "t_place": 31.8, "t_all": 39.2, "exact": [1.0], "distinct": [212]}
+{"name": "hard_mish_8", "layers": 11, "clusters": 1, "sc": 55, "bottleneck": ["conv3", 726678], "est_fps": 550, "t_choose": 5.2, "t_place": 54.5, "t_all": 59.8, "exact": [1.0], "distinct": [174]}
+{"name": "dws_s_16", "layers": 15, "clusters": 1, "sc": 32, "bottleneck": ["dw2", 2266060], "est_fps": 177, "t_choose": 1.4, "t_place": 19.1, "t_all": 20.5, "exact": [1.0], "distinct": [18552]}
+{"name": "dws_t_mix", "layers": 8, "clusters": 1, "sc": 15, "bottleneck": ["dw2", 1286508], "est_fps": 311, "t_choose": 1.2, "t_place": 7.9, "t_all": 9.1, "exact": [1.0], "distinct": [20678]}
+{"name": "dense_s_mix", "layers": 30, "clusters": 2, "sc": 33, "bottleneck": ["conv4", 10110148], "est_fps": 40, "t_choose": 1.7, "t_place": 26.7, "t_all": 28.4, "exact": [1.0], "distinct": [21230]}
+{"name": "unet_s_16", "layers": 25, "clusters": 2, "sc": 28, "bottleneck": ["conv13", 15338868], "est_fps": 26, "t_choose": 2.3, "t_place": 28.6, "t_all": 30.8, "exact": [1.0], "distinct": [23581]}
+{"name": "res_s_16", "layers": 35, "clusters": 3, "sc": 87, "bottleneck": ["conv2", 6737556], "est_fps": 59, "t_choose": 1.7, "t_place": 69.9, "t_all": 71.7, "exact": [1.0], "distinct": [20201]}
+{"name": "bott_s_mix", "layers": 50, "clusters": 4, "sc": 63, "bottleneck": ["conv8", 2024980], "est_fps": 198, "t_choose": 12.5, "t_place": 44.1, "t_all": 56.7, "exact": [1.0], "distinct": [20566]}
+{"name": "hard_gelu_16", "layers": 12, "clusters": 1, "sc": 51, "bottleneck": ["conv3", 3015116], "est_fps": 133, "t_choose": 1.6, "t_place": 66.6, "t_all": 68.3, "exact": [1.0], "distinct": [11382]}
+{"name": "dense_m_16", "layers": 33, "clusters": 3, "sc": 47, "bottleneck": ["conv5", 32886420], "est_fps": 12, "t_choose": 2.4, "t_place": 46.3, "t_all": 48.7, "exact": [1.0], "distinct": [12915]}
+{"name": "dense_l_8", "layers": 58, "clusters": 4, "sc": 110, "bottleneck": ["conv7", 14280740], "est_fps": 28, "t_choose": 7.0, "t_place": 75.4, "t_all": 82.4, "exact": [1.0], "distinct": [226]}
+{"name": "plain_m_16", "layers": 12, "clusters": 3, "sc": 57, "bottleneck": ["conv3", 6161060], "est_fps": 65, "t_choose": 240.5, "t_place": 71.0, "t_all": 311.6, "exact": [1.0], "distinct": [18637]}
+{"name": "bott_m_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "csp_l_8", "refused": "layer concat7: 6 readers of 1920 channels"}
+{"name": "bott_m_16", "layers": 104, "clusters": 8, "sc": 201, "bottleneck": ["conv11", 8146900], "est_fps": 49, "t_choose": 204.3, "t_place": 169.4, "t_all": 373.9, "exact": [1.0], "distinct": [18578]}
+{"name": "det_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "dense_l_mix", "refused": "layer maxpool4__g0__g0__g0__g0 (maxpool 2x2 stride 2, 24x24x8 -> 8): program class"}
+{"name": "det_l_mix", "refused": "16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 8 bit outputs next to several 16 bit outputs"}
+{"name": "det_m_16", "refused": "16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the h"}
+{"name": "det_s_16", "refused": "16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the host: only a multiple of 8 channels; 16 bit data to the h"}
+{"name": "dws_l_8", "refused": "layer dw21: 6 readers of 512 channels"}
+{"name": "fpn_l_16", "refused": "layer conv18__s0 (conv 3x3 stride 1, 20x20x256 -> 16): program class; ambiguous counter"}
+{"name": "fpn_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "fpn_m_mix", "refused": "layer conv10__s0 (conv 3x3 stride 2, 52x52x128 -> 16): this order with these buffer forms (full rows / strips) is in no stock file; order / groups never seen; program class"}
+{"name": "fpn_s_16", "refused": "layer conv15__s0 (conv 3x3 stride 1, 64x64x64 -> 8): program class; order / groups never seen"}
+{"name": "hard_concat4_16", "refused": "layer conv1 (conv): padding VALID with stride 4"}
+{"name": "hard_concat4_8", "refused": "layer conv1 (conv): padding VALID with stride 4"}
+{"name": "hard_convT_8", "refused": "layer deconv1 (deconv 2x2 stride 2, 28x28x128 -> 64): no writer for deconv 2x2 stride 2"}
+{"name": "hard_dilated_8", "refused": "layer conv3 (conv): dilated kernel; layer conv4 (conv): dilated kernel; layer conv5 (conv): dilated kernel; layer conv7 (conv): dilated kernel; layer conv8 (conv): dilated kernel"}
+{"name": "hard_dw5_16", "refused": "layer dw1__g0__g0 (dw 5x5 stride 2, 160x160x8 -> 8): 16 bit depthwise"}
+{"name": "hard_dw7_16", "refused": "layer dw1__g0__g0 (dw 7x7 stride 2, 160x160x8 -> 8): 16 bit depthwise"}
+{"name": "det_m_8", "refused": "cluster 2: no legal placement"}
+{"name": "hard_groupnorm_8", "refused": "layer resize1_spatial_layer_normalization1 (resize): resize nearest_neighbor 1x1 -> 224x224: only nearest neighbour times 2; layer resize1_spatial_variance_layer_normalization1 (resize): resize nearest_neighbor 1x1 -> 224x224: only nearest neighbour times 2; layer activation1 (activation): table fun"}
+{"name": "hard_layernorm_8", "refused": "layer activation1 (activation): table function; layer activation2 (activation): table function; layer activation3 (activation): table function; layer activation4 (activation): table function"}
+{"name": "hard_pixunshuffle_8", "refused": "layer space_to_depth1 (space_to_depth 1x1 stride 1, 112x112x24 -> 96): no writer for space_to_depth 1x1 stride 1"}
+{"name": "hard_se_global_16", "refused": "layer fc1 (dense): kernel 192x48 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 48x192 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 28x28: only nearest neighbour times 2; layer fc3 (dense): kernel 192x48 stride 1x1: only "}
+{"name": "hard_se_global_8", "refused": "layer fc1 (dense): kernel 192x48 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 48x192 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 28x28: only nearest neighbour times 2; layer fc3 (dense): kernel 192x48 stride 1x1: only "}
+{"name": "hyb_m_8", "refused": "layer format_conversion1 (format_conversion 1x1 stride 1, 20x20x256 -> 256): no writer for format_conversion 1x1 stride 1"}
+{"name": "hyb_s_8", "refused": "layer format_conversion1 (format_conversion 1x1 stride 1, 14x14x128 -> 128): no writer for format_conversion 1x1 stride 1"}
+{"name": "invres_l_8", "refused": "layer fc1 (dense): kernel 256x64 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 64x256 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 128x128: only nearest neighbour times 2; layer fc3 (dense): kernel 256x64 stride 1x1: onl"}
+{"name": "invres_l_mix", "refused": "layer conv17: 8 readers of 768 channels"}
+{"name": "invres_m_8", "refused": "layer fc1 (dense): kernel 192x48 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 48x192 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 80x80: only nearest neighbour times 2; layer fc3 (dense): kernel 192x48 stride 1x1: only "}
+{"name": "invres_m_mix", "refused": "layer conv17: 7 readers of 640 channels"}
+{"name": "invres_s_16", "refused": "layer fc1 (dense): kernel 96x24 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 24x96 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 56x56: only nearest neighbour times 2; layer fc3 (dense): kernel 96x24 stride 1x1: only squ"}
+{"name": "invres_s_8", "refused": "layer fc1 (dense): kernel 96x24 stride 1x1: only square kernels and strides; layer fc2 (dense): kernel 24x96 stride 1x1: only square kernels and strides; layer resize1 (resize): resize nearest_neighbor 1x1 -> 56x56: only nearest neighbour times 2; layer fc3 (dense): kernel 96x24 stride 1x1: only squ"}
+{"name": "largek_l_8", "refused": "layer conv3__s0 (conv 7x7 stride 1, 112x112x64 -> 8): no writer for conv 7x7 stride 1"}
+{"name": "largek_l_mix", "refused": "layer conv3__s0 (conv 7x7 stride 1, 112x112x64 -> 8): no writer for conv 7x7 stride 1"}
+{"name": "largek_m_16", "refused": "layer dw1__g0__g0 (dw 7x7 stride 2, 160x160x8 -> 8): 16 bit depthwise"}
+{"name": "bott_l_8", "refused": "layer conv53 (conv 3x3 stride 2, 32x32x768 -> 1024): its weights do not fit into 8 subclusters"}
+{"name": "hard_dw7_8", "refused": "no writable form of the net found"}
+{"name": "largek_s_mix", "refused": "layer dw1__g0__g0 (dw 7x7 stride 2, 112x112x8 -> 8): 16 bit depthwise"}
+{"name": "pan_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "pan_l_mix", "refused": "8 bit outputs next to several 16 bit outputs"}
+{"name": "pan_m_16", "refused": "layer conv18__s0 (conv 3x3 stride 1, 13x13x128 -> 8): program class"}
+{"name": "plain_l_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "plain_l_mix", "refused": "layer conv11__s0 (conv 3x3 stride 1, 32x32x384 -> 24): program class; ambiguous counter"}
+{"name": "largek_s_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "largek_m_8", "refused": "no writable form of the net found"}
+{"name": "res_m_8", "refused": "the net does not fit into 8 clusters"}
+{"name": "dws_m_mix", "refused": "cluster 7: placement not found in time"}
+{"name": "unet_l_8", "refused": "layer conv2 (concat 1x1 stride 1, 512x512x16 -> 32): a buffer would need too much memory"}
+{"name": "unet_l_mix", "refused": "layer precision_change0 (activation 1x1 stride 1, 512x512x32 -> 32): a buffer would need too much memory"}
+{"name": "xf_t_8", "refused": "layer space_to_depth1 (space_to_depth 1x1 stride 1, 224x224x3 -> 768): no writer for space_to_depth 1x1 stride 1"}
+{"name": "unet_m_mix", "refused": "cluster 2: no legal placement"}
+{"name": "res_m_mix", "refused": "layer conv23__s0 (conv 3x3 stride 1, 20x20x384 -> 24): program class; ambiguous counter"}
+{"name": "res_t_8", "layers": 7, "clusters": 1, "sc": 8, "bottleneck": ["conv3", 658592], "est_fps": 607, "t_choose": 6.7, "t_place": 6.1, "t_all": 12.8, "exact": [1.0], "distinct": [207], "control": [0.012307]}
+{"name": "dws_t_8", "layers": 6, "clusters": 1, "sc": 6, "bottleneck": ["dw2", 258058], "est_fps": 1550, "t_choose": 2.3, "t_place": 3.0, "t_all": 5.2, "exact": [1.0], "distinct": [213], "control": [0.013791]}
+{"name": "res_l_8", "refused": "the net does not fit into 8 clusters"}

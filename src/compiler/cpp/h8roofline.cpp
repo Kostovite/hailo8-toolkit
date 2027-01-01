@@ -18,10 +18,36 @@ static std::string jstr(const Json& o, const char* k, const char* d) {
     return p ? p->s : std::string(d);
 }
 
+static void print_help(const char* prog) {
+    std::printf(
+        "h8roofline — Closed-form Hailo-8 (26.2 TOPS) spatial-dataflow analyzer & co-processing cut solver.\n\n"
+        "USAGE:\n"
+        "  %s PROFILE.json [OPTIONS]\n"
+        "  %s --help\n\n"
+        "OPTIONS:\n"
+        "  --cores N    Host CPU cores for AVX2/AVX-512/NEON estimate (default: 16)\n"
+        "  --batch B    Inference batch size for multi-context switch amortization (default: 1)\n"
+        "  --ctx C      Minimum Hailo-8 contexts for full-model baseline (default: 1)\n"
+        "  --no-gpu     Disable CUDA GPU (sm_52+) offload candidate; evaluate CPU-only co-processing\n"
+        "  -h, --help   Show this help message and exit\n\n"
+        "INPUT JSON SCHEMA:\n"
+        "  {\"layers\": [{\"name\": \"conv1\", \"op\": \"Conv|DepthwiseConv|MatMul|Add|...\",\n"
+        "               \"h\": 320, \"w\": 320, \"c\": 3, \"ho\": 160, \"wo\": 160, \"o\": 32,\n"
+        "               \"kh\": 3, \"kw\": 3, \"sh\": 2, \"sw\": 2, \"groups\": 1,\n"
+        "               \"bits_in\": 8, \"bits_w\": 8, \"bits_out\": 8, \"host_only\": false}, ...]}\n\n"
+        "OUTPUT:\n"
+        "  Per-layer GMACs, Hailo-8 SC compute ms, CPU SIMD ms, CUDA GPU ms, peak utilization %%,\n"
+        "  bottleneck tag (compute|wire|dw_sparse|bit16_quad|non_mac|fused_apu|host_only), and the\n"
+        "  optimal zero-bubble pipelined split index maximizing end-to-end FPS & effective TOPS.\n\n"
+        "EXAMPLE:\n"
+        "  %s tests/sample_profile.json --cores 16 --batch 4\n",
+        prog, prog, prog);
+}
+
 int main(int argc, char** argv) {
-    if (argc < 2) {
-        std::fprintf(stderr, "Usage: %s PROFILE.json [--cores N] [--no-gpu] [--batch B] [--ctx C]\n", argv[0]);
-        return 1;
+    if (argc < 2 || std::string(argv[1]) == "-h" || std::string(argv[1]) == "--help") {
+        print_help(argv[0]);
+        return argc < 2 ? 1 : 0;
     }
     HostAccelSpec host;
     int batch = 1, n_ctx = 1;

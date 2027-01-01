@@ -15,3 +15,4 @@ hailo_sdk*.log
 hailort.log
 acceleras.log
 allocator.log
+legacy/
