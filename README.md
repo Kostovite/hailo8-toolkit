@@ -40,6 +40,22 @@ hailo-h8c cohost  plan.txt   0000:02:00.0 8 64
 
 ---
 
+## Installed CLI Tools (`hailo-*`)
+
+Running `make install` installs 5 prefixed commands into `~/.local/bin/` (override with `PREFIX=...` or `BIN_PREFIX=...`). Every tool supports `-h` / `--help`:
+
+| Command | Role | What It Does | Example |
+|---|---|---|---|
+| **`hailo-h8c`** | Unified entry point | Single CLI wrapping `quant`, `compile` (zero-search `cc_n46` with all-8 L4 engines, `op[0]` DMA pre-fetch, resident weights), `sim`, `profile` (direct `.onnx` input), and `cohost`. | `hailo-h8c compile model.har model.hef` |
+| **`hailo-ownquant`** | Rewriter + Quantizer (C++17) | Rewrites unsupported ONNX ops (RoPE, Attention, STFT, CumProd, MaxUnpool, Swish, etc.) and quantizes to optimal 8-bit / 16-bit / multi-table PWL `.har` with zero Hailo SDK. | `hailo-ownquant model.onnx model.har --calib calib.npy --mode auto` |
+| **`hailo-hvengine`** | Bit-exact Simulator (C++17 + OpenMP) | Runs exact Hailo-8 silicon integer arithmetic (`2,288 / 2,289` corpus parity) without a physical chip. Ideal for verifying SNR/dB and debugging precision before hardware deployment. | `HVE_TIME=1 hailo-hvengine plan.hve in.bin out.bin` |
+| **`hailo-h8roofline`** | 26 TOPS Roofline & Cut Solver (C++17) | Evaluates closed-form Rules 1–301 in milliseconds to diagnose per-layer bottlenecks (`compute`, `wire`, `dw_sparse`, `bit16_quad`, `non_mac`) and find the optimal split between Hailo-8 and CPU SIMD / GPU. | `hailo-h8c profile model.onnx --cores 16 --batch 4` |
+| **`hailo-cohost`** | Zero-Copy Heterogeneous Runner | Pipelines Hailo-8 PCIe DMA (8-bit Conv 3×3/1×1), CPU SIMD (AVX2 / AVX-512 / ARM NEON for NMS/TopK/ArgMax/Softmax), and CUDA `sm_52+` (16-bit Conv / large MatMul) over shared `cudaHostRegister` + `vd->dma_map` memory with zero CPU copies. | `hailo-cohost plan.txt 0000:02:00.0 8 64 --in in.raw --out out.raw` |
+
+**End-to-end flow:** `model.onnx` → **`hailo-h8c profile`** *(diagnose TOPS & cut)* → **`hailo-ownquant`** *(quantize `.har`)* → **`hailo-h8c compile`** *(compile `.hef` in seconds)* → **`hailo-hvengine`** *(verify bit-exact)* → **`hailo-cohost`** *(run overlapped Hailo-8 + CPU/GPU)*.
+
+---
+
 ## Repository Structure
 
 ```text
