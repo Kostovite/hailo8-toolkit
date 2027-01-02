@@ -343,6 +343,8 @@ def search(net, log=lambda *a: None, step=1.05):
     return sorted(((*z[:3], {} if z[3] == pre else z[3]) for z in R.values()), key=lambda z: (z[0], z[1]))
 def _one(a):
     n, cy, sc, b, w, tmp = a; C, net = _G
+    if isinstance(b, tuple): b, os.environ['OWN_SEED'] = b   # the same plan, divided into clusters from another start (climb)
+    else: os.environ.pop('OWN_SEED', None)
     try: c = C(net, want=w); c.tries = int(os.environ.get("OWN_LEARN", 12)); return n, c.compile(tmp, budget=b, plan=False, strict=True), None   # a refused cluster names its smallest impossible group; the layers are divided again without it (RULES 103.245)
     except (Unsupported, KeyError, RuntimeError, AssertionError) as e: return n, None, str(e)[:140] or repr(e)[:140]
 _G = None
@@ -387,8 +389,12 @@ def climb(net, budget, D, build, log=lambda *a: None):
                 F = [f for f in tab.forms(k) if f.best <= q * T and f.w != w.get(k, 1)]
                 if F: v[k] = min(F, key=lambda f: (f.sc(q * T), f.n, f.best)).w
             if v != w and (z := json.dumps(v, sort_keys=True)) not in tried: tried.add(z); new.append(v)
+        new = [(budget, v) for v in new]; m = re.fullmatch(r"(.+?)__f\d+ \(stores\)", str(i["bottleneck"][0]))
+        if m and m[1] + ":join" in w and (r := m[1]) + ":leaf" not in w:   # a copy of a joined tensor with too many readers: fewer readers per copy; the division of more copies is a matter of luck, so several starts
+            new += [((budget, str(q)), {**w, r + ":leaf": 2}) for q in (1, 2, 3) if (r, q) not in tried]; tried |= {(r, q) for q in (1, 2, 3)}
+        elif str(i["bottleneck"][0]).endswith("(wire)"): new += [((budget, str(q)), dict(w)) for q in (4, 5, 6) if ("wire", q) not in tried]; tried |= {("wire", q) for q in (4, 5, 6)}   # a port too few: the same layers divided differently
         if not new: break
-        log("climb from", T, i["bottleneck"][0], [{k: a for k, a in v.items() if w.get(k) != a} for v in new]); g = build([(n + j, T, 0, budget, v) for j, v in enumerate(new)]); n += len(new)
+        log("climb from", T, i["bottleneck"][0], [{k: a for k, a in v.items() if w.get(k) != a} for _, v in new]); g = build([(n + j, T, 0, b, v) for j, (b, v) in enumerate(new)]); n += len(new)
         for j, cy, e in g: log("climb", cy or e)
         if D["i"]["bottleneck"][1] > T * .997: break
 def fast(net, out, log=lambda *a: None, C=None):

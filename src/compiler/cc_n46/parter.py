@@ -1,7 +1,7 @@
 """parter.py (OR-tools python): layers -> clusters for nets whose layers are split into pieces that are read side by side (glued tensors). Any assignment, not only cuts of the layer order: strips of neighbouring layers stay together.
 stdin = {K: [layer], sc: {k: subclusters}, extra: {k: weight blocks}, blk: {a: blocks of one buffer}, cons: {a: [consumer or null = host]}, host: [inputs], groups: [[reader, [pieces read side by side]]], cap: {L, SC, M, IN, OUT}, seconds, seed}
 -> stdout {k: cluster 0..} or null.  Rules of the wiring (sp_space.py): at most 2 pieces of a reader come through ports; 5 or more pieces: all from the reader's own cluster."""
-import sys, json, time
+import sys, json, time, os, subprocess
 from ortools.sat.python import cp_model
 def solve(q, C):
     M = cp_model.CpModel(); K = q["K"]; cap = q["cap"]; R = range(C); host = set(q["host"]); x = {k: [M.NewBoolVar("") for _ in R] for k in K}; ob = []
@@ -51,17 +51,39 @@ def solve(q, C):
     for c in R:
         M.Add(sum(x[k][c] for k in K) <= cap["L"]); M.Add(sum(q["sc"][k] * x[k][c] for k in K) <= cap["SC"]); M.Add(sum(MEM[c]) + sum(q["extra"].get(k, 0) * x[k][c] for k in K) <= cap["M"]); M.Add(sum(IN[c]) <= cap["IN"]); M.Add(sum(OUT[c]) <= cap["OUT"])
     if not q.get("quick"): M.Minimize(sum(ob))   # quick: the planner of contexts only asks whether the net fits
-    s = cp_model.CpSolver(); s.parameters.num_workers = 8; s.parameters.random_seed = q.get("seed", 1); s.parameters.interleave_search = True; s.parameters.max_deterministic_time = q.get("seconds", 8) / (3 if len(K) > 90 else 1); s.parameters.max_time_in_seconds = 60
+    s = cp_model.CpSolver(); s.parameters.num_workers = 8; s.parameters.random_seed = q.get("seed", 1) + 7 * (int(__import__("os").environ.get("OWN_SEED", 1)) - 1); s.parameters.interleave_search = True; s.parameters.max_deterministic_time = q.get("seconds", 8) / (3 if len(K) > 90 else 1); s.parameters.max_time_in_seconds = 60
     if q.get("pair"): s.parameters.max_deterministic_time = 3; s.parameters.max_time_in_seconds = 5   # one of several tries: an answer comes early or not at all
     if len(K) > 90 and not q.get("quick"): s.parameters.interleave_search = False; s.parameters.max_deterministic_time = 1e9; s.parameters.max_time_in_seconds = 25; s.parameters.relative_gap_limit = .25   # real parallel search: the interleaved one needed 100 s for 120 layers
     st = s.Solve(M); return {k: next(c for c in R if s.Value(x[k][c])) for k in K} if st in (cp_model.OPTIMAL, cp_model.FEASIBLE) else None
+H8PARTER = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../build/h8parter"))
+def quickly(q, C, moves=None):
+    """the same question to the annealer (cpp/parter_fast.cpp, RULES 309): repeatable, a fixed number of moves. None = found nothing, which proves nothing"""
+    if os.environ.get("OWN_PARTER", "1") == "0" or not os.access(H8PARTER, os.X_OK): return None
+    K = q["K"]; I = {k: i for i, k in enumerate(K)}; host = set(q["host"]); cap = q["cap"]; row = lambda v: [len(v), *v]; ids = lambda v: row([I[k] for k in v if k in I])
+    o = [C, len(K), cap["L"], cap["SC"], cap["M"], cap["IN"], cap["OUT"], cap.get("HOSTIN", 1), q.get("bigw", 6), int(bool(q.get("pair"))), 8, moves or int(os.environ.get("OWN_PMOVES", 1500000)), q.get("seed", 1) + 7 * (int(os.environ.get("OWN_SEED", 1)) - 1)]
+    for k in K: o += [q["sc"][k], q["extra"].get(k, 0)]
+    o.append(len(q["cons"])); big = set(q.get("big", ())); heavy = set(q.get("heavy", ())); thru = q.get("thru", {})
+    for a, cs in q["cons"].items():
+        L = [k for k in cs if k is not None]; t = a in thru; o += [-1 if a in host else I[a], q["blk"].get(a, 0), int(None in cs), int(a in big), int(a in heavy), int(t), *ids(L)]
+        if t: o += [thru[a][0], *(thru[a][1][k] for k in L)]
+    G = [(k, [p for p in P if p in I]) for k, P in q["groups"]]; G = [(k, P) for k, P in G if len(P) > 2]; o.append(len(G))
+    for k, P in G: o += [I[k], *ids(P)]
+    o.append(len(q.get("near", [])))
+    for D, P, m in q.get("near", []): o += [m, *ids(D), *ids(P)]
+    B = [([k for k in B if k in I], far, sure) for B, far, sure in q.get("bad", [])]; B = [z for z in B if z[0]]; o.append(len(B))
+    for b, far, sure in B: o += [len(b) - (1 if sure else max(1, len(b) // 5)), *ids(b), *ids(far)]
+    p = subprocess.run([H8PARTER], input=" ".join(map(str, o)), capture_output=True, text=True); l = p.stdout.split("\n")
+    return dict(zip(K, map(int, l[0].split()))) if p.returncode == 0 and l[0] and l[0] != "none" else None
 def answer(q):
+    if os.environ.get('OWN_PREC'): open(os.environ['OWN_PREC'], 'a').write(json.dumps(q) + '\n')   # questions kept for tests
     r = None; cap = q["cap"]; lo = max(-(-len(q["K"]) // cap["L"]), -(-sum(q["sc"].values()) // cap["SC"]), 1)
     big = len(q["K"]) > 90
     lo = min(8, lo + q.get("more", 0))   # one or two clusters more than the least: easier to place, more streams between the clusters
     t0 = time.time()
     for C in range(8 if (q.get("quick") or big) and lo <= 8 else lo, 9):
         if q.get("pair") and time.time() - t0 > 8: break
+        r = quickly(q, C) if not q.get("quick") else None
+        if r: break
         r = solve(q, C)
         if r: break
     return r

@@ -13,6 +13,13 @@ Speed of a network = 400,000,000 / steps of its slowest part. A part is a layer 
 5. **Stride 2, pieces along the width:** edge pieces of 3 strips only have slow programs. Use 2 strips at both edges (`legal.splitw`).
 6. **Space to depth, 2 x 2:** the next channel can follow like the next strip, so the pipeline never drains. 4 steps per pair of strips instead of 4 plus a pause per channel (`att.s2d`). The layer can also be cut by channels.
 7. **A reader of 8 rows at a time does not make its writer wait.** It stands a whole group of rows behind.
+8. **The picture from the host obeys rule 4 as well.** 224 x 224 x 3 through one port = 37,632 steps; the chip ran 37,707. It needs two joined ports to go faster (`owncc.widen`, now part of the estimate).
+
+## Compiler findings (not properties of the chip)
+
+- **Division into clusters** is answered by `src/compiler/cpp/parter_fast.cpp` (annealing, a fixed number of moves, repeatable), with the exact solver as fallback. Without the built program only the solver is used.
+- **Pieces read side by side:** the division allows at most 2 pieces of a reader to come from other clusters. A reader of 3 pieces therefore needs one beside it. hyb_s_8 failed on this alone; a joining layer behind the light tensor conv5 makes a division possible. This is not automatic yet.
+- **Repair loop:** when the finished file is slower than its plan, the same plan is divided again from other starts and with fewer readers per copy.
 
 ## Refuted
 
@@ -25,7 +32,7 @@ Compare files with `hailortcli run FILE -m hw_only`. In the default streaming mo
 
 ## Results
 
-One chip, same network and same quantization, output bytes identical to those of the vendor's file (0 differ), `hw_only` mode. Small synthetic test networks, compiled automatically unless noted. The division into clusters is a search with time limits: res_t_8 came out as 11,417 in one automatic build and 10,269 in another.
+One chip, same network and same quantization, output bytes identical to those of the vendor's file (0 differ), `hw_only` mode. Small synthetic test networks, compiled automatically unless noted. The division into clusters is a search with time limits: res_t_8 came out as 11,417 in one automatic build and 10,269 in another. The repair loop, started from the slower build, reached 11,418.
 
 | Network | Vendor's compiler, FPS | This compiler, FPS |
 |---|---|---|
@@ -33,4 +40,4 @@ One chip, same network and same quantization, output bytes identical to those of
 | xf_t_8 | 9,194 | 9,950 |
 | invres_s_8 | 5,182 | 5,211 |
 
-Not solved: on hyb_s_8 the vendor's file (8,967 FPS) is still faster. The fast plans are found, but their layers could not be divided into the 8 clusters yet.
+Not solved: on hyb_s_8 the vendor's file (8,967 FPS) is still faster. The fast plan can be divided into 8 clusters with a joining layer set by hand, but the layers of some clusters do not find a placement yet.

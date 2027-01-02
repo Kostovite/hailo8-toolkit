@@ -913,7 +913,8 @@ class C:
             if os.environ["OWN_XLOG"] == "2": print("PLACE", {c: [(t[:3], k if isinstance(k, (str, int)) else "/".join(map(str, k)), i) for (t, k), i in zip(N[c], PL[c])] for c in N}, flush=True)
         ioblk.HEAVY[:] = []
         if os.environ.get("OWN_WIDE", "1") != "0" and not s.mc and not getattr(s, "l4_portals", None):   # heavy streams through two joined ports, where the neighbour ports are free
-            K, nets = s.widen(K, nets)[:2]
+            K, nets, w1_ = s.widen(K, nets)
+            if w1_ > s.bottleneck[1] * 1.005: s.bottleneck = "heaviest single port (wire)", w1_   # also the picture itself on its way from the host (res_t_8: 37,632 steps, chip 37,707)
         if os.environ.get("OWN_LINK", "1") != "0":   # a wire between two clusters can be slower than every layer (8 bytes in 2 steps): the estimate says so, the planner compares true speeds (RULES 103.236)
             for P in s.ports:
                 if P["t"] == "OUT" and s.L[P["a"]].op != "input_layer" and (w := wsteps(s.L[P["a"]]) // (2 if P.get("wide") else 1)) > s.bottleneck[1]: s.log(f"wire of {P['a']} between clusters: {w} steps"); s.bottleneck = P["a"] + " (wire)", w
