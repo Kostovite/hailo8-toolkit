@@ -341,6 +341,7 @@ def variants(x, l3room):
             if G > 1 and n_per * G >= O8 + n_per:
                 continue
             R = up(O8, n_per * G)
+            if n_per * G * R != O8: continue   # the store loop always writes 8*n_per*G*R channels: 72 into a row of 64 overwrote good values without a message (RULES 315)
             # Check weight memory fits in 16 KB SC RAM (16*8*G*R bias + 8*G*R*c*9 weights)
             o1 = 8 * G * R
             wb = up(16 * o1 + o1 * x.c * 9, 64) * 64

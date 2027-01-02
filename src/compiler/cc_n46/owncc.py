@@ -131,6 +131,7 @@ def lanes(nets, tries=None):
     if best[0][0] > 0: raise ValueError(f"no free lane: every order of the clusters lacks {best[0][0]} or more")
     mv = lambda z: ("C", p[z[1]], z[2]) if z[0] == "C" else z; ioblk.route([(mv(a), [mv(z) for z in b]) for a, b in nets]); return p
 def chw(y): return y.wo if y.op == "mred" else up(y.wo, cols(y))   # words from one channel to the next; a 16-bit product stores 4 words per group of 4 values (RULES 264)
+BADMAX = int(os.environ.get("OWN_BADMAX", 12))   # refused groups kept for the next division
 WIDEIN = os.environ.get("OWN_WIDEIN", "1") != "0"   # the picture through two joined ports (RULES 278)
 def wsteps(y): return 2 * y.ho * chw(y) * y.o * (2 if y.bits.endswith("a16") and cols(y) == 8 else 1)   # steps of the wire between two clusters
 def rtab(x, j): return 0xd000 if x.op == "mred" and j == 1 else 0x8000 + 0x1000 * j   # read table of input j: the second factor of a 16-bit product comes through the weight port
@@ -726,14 +727,15 @@ class C:
             r = ask(Q); s.unans = 0 if r else getattr(s, "unans", 0) + 1
             if s.unans >= 8 and getattr(s, "tries", 0): raise Unsupported("no division into clusters found")   # a planned form: the next plan is better than the same question with other limits
             return r and {k: part.ORDER[c] for k, c in r.items()}
-        if s.glue:   # the heaviest tensors stay in one cluster, the lightest give way first (RULES 267)
+        free = s.glue or any(str(z).endswith(":join") for z in s.want or ())   # all tensors joined: nothing glued, but the same heavy streams (RULES 314)
+        if free:   # the heaviest tensors stay in one cluster, the lightest give way first (RULES 267)
             hv = sorted(heavy, key=lambda a: -heavy[a]); n = len(hv)
             if s.pair:   # every heavy stream that crosses with two ports at both ends; several divisions, the lanes between the hubs are counted only after the placement
                 if not n or s.nodiv >= 3: return None   # three in a row without an answer: this allocation has none
                 r = exact(pair=True); s.nodiv = 0 if r else s.nodiv + 1; return r
             for m in dict.fromkeys([n, 3 * n // 4, n // 2, n // 4, 1] if n else []):
                 if m and (r := exact(hv[:m])): s.log("heavy tensors kept in one cluster", m, "of", n, hv[:m][-3:]); return r
-        if s.glue and (r := exact()): return r   # pieces read side by side; first without a heavy crossing
+        if free and (r := exact()): return r   # pieces read side by side; first without a heavy crossing
         r = part.split(K, {k: var[k][0] for k in K}, cons, blk, ex, host, cap, thru=thru, bad=[set(b[0]) for b in bad], words={a: 40 for a in heavy})
         if r is None and not s.glue and not bad and len(K) > 64: r = exact()   # a nearly full chip: the cut along the layer order wastes controllers at every cluster border
         return r
@@ -862,7 +864,7 @@ class C:
             if bad_: s.log(f'  {len(bad_)} groups that cannot share a cluster, e.g.', sorted(bad_[0][0]))
             hin = [y for y in s.L.values() if y.op == "input_layer"]; hv_ = WIDEIN and not s.mc and hin and hasattr(s, 'bottleneck') and max(map(wsteps, hin)) > s.bottleneck[1] * 1.005
             s.nodiv = 0
-            trys = itertools.chain(((dict(part.CAP), q) for q in range(1, PAIRS + 1)) if PAIR and s.glue and not QUICK and not s.mc and repr(var) not in tried_ and not tried_.add(repr(var)) else (), ((c_, 0) for c_ in (z for c_ in learn(s, part.CAP, dict(part.CAP, SC=52, M=104), dict(part.CAP, L=14, SC=44, M=88, IN=7, OUT=7), dict(part.CAP, L=12, SC=38, M=76, IN=6, OUT=6), dict(part.CAP, L=10, SC=32, M=64, IN=5, OUT=5)) for z in ([dict(c_, HOSTIN=2)] if hv_ else []) + [c_])))
+            trys = itertools.chain(((dict(part.CAP), q) for q in range(1, PAIRS + 1)) if PAIR and (s.glue or any(str(z).endswith(":join") for z in s.want or ())) and not QUICK and not s.mc and repr(var) not in tried_ and not tried_.add(repr(var)) else (), ((c_, 0) for c_ in (z for c_ in learn(s, part.CAP, dict(part.CAP, SC=52, M=104), dict(part.CAP, L=14, SC=44, M=88, IN=7, OUT=7), dict(part.CAP, L=12, SC=38, M=76, IN=6, OUT=6), dict(part.CAP, L=10, SC=32, M=64, IN=5, OUT=5)) for z in ([dict(c_, HOSTIN=2)] if hv_ else []) + [c_])))
             for cap, s.pair in trys:
                 try:
                     s.cl = s.clusters(var, mode, cap, bad_)
@@ -904,7 +906,7 @@ class C:
                     why = str(e); PL = None; s.log(f"  budget {bud}, {len(set(s.cl.values()))} clusters refused: {why[:160]}")
                     if getattr(e, "cluster", None) is not None and getattr(s, "tries", 0):
                         cf_ = s.conflict(N[e.cluster], E[e.cluster], e.cluster)
-                        if cf_ not in bad_ and len(bad_) < 12: bad_.append(cf_); s.again = True; tried -= cf_[2] and s.skip == SK[-1]
+                        if cf_ not in bad_ and len(bad_) < BADMAX: bad_.append(cf_); s.again = True; tried -= cf_[2] and s.skip == SK[-1]
                         s.log(f"  budget {bud}: {why} {sorted(cf_[0])[:3]}.. ({len(cf_[0])} layers{', smallest group' if cf_[2] else ''})")
             if PL: break
         else: raise Unsupported(why)

@@ -356,8 +356,13 @@ def _one(a):
     n, cy, sc, b, w, tmp = a; C, net = _G
     if isinstance(b, tuple): b, os.environ['OWN_SEED'] = b   # the same plan, divided into clusters from another start (climb)
     else: os.environ.pop('OWN_SEED', None)
-    try: c = C(net, want=w); c.tries = int(os.environ.get("OWN_LEARN", 12)); return n, c.compile(tmp, budget=b, plan=False, strict=True), None   # a refused cluster names its smallest impossible group; the layers are divided again without it (RULES 103.245)
-    except (Unsupported, KeyError, RuntimeError, AssertionError, ValueError) as e: return n, None, str(e)[:140] or repr(e)[:140]
+    for _ in range(4):
+        try: c = C(net, want=w); c.tries = int(os.environ.get("OWN_LEARN", 12)); i = c.compile(tmp, budget=b, plan=False, strict=True); i["want_"] = w; return n, i, None   # a refused cluster names its smallest impossible group; the layers are divided again without it (RULES 103.245)
+        except (Unsupported, KeyError, RuntimeError, AssertionError, ValueError) as e:
+            more = {k + ":join": 1 for z in re.findall(r"piece (\S+) has \d+ readers \(at most 4\)", str(e)) for k in [z.split("__")[0]] if k in net.L and k + ":join" not in w}   # more readers than a memory block serves: a joining layer behind exactly this tensor, as stock has behind every cut layer (RULES 311)
+            if not more or os.environ.get("OWN_AUTOJOIN", "1") == "0": return n, None, str(e)[:140] or repr(e)[:140]
+            w = {**w, **more}
+    return n, None, "still too many readers"
 _G = None
 def spread(I, n):
     """n of the plans I, evenly over them"""
@@ -421,7 +426,7 @@ def fast(net, out, log=lambda *a: None, C=None):
             for j, i, e in P:
                 if i:
                     cy = i["bottleneck"][1]   # with joining layers it can be slower than planned
-                    if cy < top[0]: top[0] = cy; D["i"] = dict(i, want=next(z for z in A if z[0] == j)[4]); os.replace(f"{out}.plan{j}", out)
+                    if cy < top[0]: top[0] = cy; D["i"] = dict(i, want=i.pop("want_", None) or next(z for z in A if z[0] == j)[4]); os.replace(f"{out}.plan{j}", out)
                 yield j, i and cy, e
         finally:
             P.close()
