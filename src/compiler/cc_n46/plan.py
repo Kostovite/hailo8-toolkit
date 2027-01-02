@@ -237,7 +237,17 @@ def search2(net, log=lambda *a: None, step=1.05, base={}):
         if q and len(legal.NOGLUE) < 40: legal.NOGLUE.update(q); log("joining layers behind", sorted(q)); return None
     return sorted(R.values(), key=lambda z: (z[0], z[1]))
 def _acall(b): return _A(b)
+FREE16 = [True, False]   # [may 16-bit depthwise layers stay whole for the row lanes, was there one]
 def search(net, log=lambda *a: None, step=1.05):
+    """search_ with and without row lanes for 16-bit depthwise layers: the lanes leave no room for pieces along the width, which can be four times faster (dws_t_mix 311,817 / 73,154 steps, RULES 311)"""
+    FREE16[:] = [True, False]; S = search_(net, log, step)
+    if not FREE16[1]: return S
+    log("again, 16-bit depthwise layers in pieces"); FREE16[0] = False
+    try: S2 = search_(net, log, step)
+    except (Unsupported, KeyError, AssertionError, IndexError) as e: log("no second list:", str(e)[:100]); S2 = []
+    finally: FREE16[0] = True
+    seen = set(); return [z for z in sorted([*S, *S2], key=lambda z: (z[0], z[1])) if not ((k := json.dumps(z[3], sort_keys=True)) in seen or seen.add(k))]
+def search_(net, log=lambda *a: None, step=1.05):
     """search1, then again with the slowest 16-bit 3x3 convs in window form ("k:win" = pieces along the width; the plain form works through one strip after the other, which more units do not help)"""
     R = {}; err = None; pre = {}; JOINX.clear(); BEST[0] = 1 << 60
     try:   # layers the library cannot write as they are (an 8 -> 16 bit add of 112 columns): the exact rewrites the plain form finds
@@ -251,7 +261,8 @@ def search(net, log=lambda *a: None, step=1.05):
                 legal.NOGLUE.update(q)
         pre = {k: v for k, v in c.want.items() if isinstance(v, str)}
         if LANES:   # a depthwise layer the row lanes can write stays whole: no forced rewrite, no detour through helper layers; the planner chooses its form
-            tb = Table(net); free = {k for k, x in net.L.items() if x.op == "dw" and wcol.canlane(x) and (getattr(x, "geo", None) or x.bits == "a16_w16_a16" or any(z.split("__")[0] == k for z in pre)) and tb.forms(k)}
+            tb = Table(net); free = {k for k, x in net.L.items() if x.op == "dw" and wcol.canlane(x) and (getattr(x, "geo", None) or FREE16[0] and x.bits == "a16_w16_a16" or any(z.split("__")[0] == k for z in pre)) and tb.forms(k)}
+            FREE16[1] |= any(net.L[k].bits == "a16_w16_a16" for k in free)
             pre = {**{k: v for k, v in pre.items() if k.split("__")[0] not in free}, **{k: "whole" for k in free}}
         if pre: log("rewrites", pre)
     except (Unsupported, KeyError, AssertionError) as e: log("plain form:", str(e)[:100])
@@ -346,7 +357,7 @@ def _one(a):
     if isinstance(b, tuple): b, os.environ['OWN_SEED'] = b   # the same plan, divided into clusters from another start (climb)
     else: os.environ.pop('OWN_SEED', None)
     try: c = C(net, want=w); c.tries = int(os.environ.get("OWN_LEARN", 12)); return n, c.compile(tmp, budget=b, plan=False, strict=True), None   # a refused cluster names its smallest impossible group; the layers are divided again without it (RULES 103.245)
-    except (Unsupported, KeyError, RuntimeError, AssertionError) as e: return n, None, str(e)[:140] or repr(e)[:140]
+    except (Unsupported, KeyError, RuntimeError, AssertionError, ValueError) as e: return n, None, str(e)[:140] or repr(e)[:140]
 _G = None
 def spread(I, n):
     """n of the plans I, evenly over them"""

@@ -754,7 +754,10 @@ class C:
                 if v < best_[0]: best_ = v, m
                 if v[0] <= T0: break
             m = best_[1]; f_ = lambda z: ("C", m[z[1]], z[2]) if z[0] == "C" else z; nets = [(f_(a), [f_(z) for z in b]) for a, b in nets]; K = {m[c]: z for c, z in K.items()}; s.cl = {k: m[c] for k, c in s.cl.items()}; Z_ = [(w, f_(n), P) for w, n, P in Z_]
-        ioblk.HEAVY[:] = [z[1] for z in Z_]; ioblk.route(nets); ioblk.HEAVY[:] = [z[1] for z in Z_ if z[1] in ioblk.WIDE]
+        ioblk.HEAVY[:] = [z[1] for z in Z_]
+        try: ioblk.route(nets)
+        except ValueError: ioblk.HEAVY[:] = []; Z_ = [(w, None, P) for w, n, P in Z_]; ioblk.route(nets)   # two lanes per heavy stream leave none for another wire: all single (fpn_s_16)
+        ioblk.HEAVY[:] = [z[1] for z in Z_ if z[1] in ioblk.WIDE]
         for w_, n_, P in Z_: P["wide"] = n_ in ioblk.WIDE; s.log(f"wire of {P['a']}: {w_} steps", "two joined ports" if P["wide"] else "single port: " + ioblk.WHY.get(n_, "?") + f" {n_} -> " + str(next((b for a_, b in nets if a_ == n_), "")))
         return K, nets, max((w_ for w_, n_, P in Z_ if n_ not in ioblk.WIDE), default=0)
     def compile(s, out, *a, **k):

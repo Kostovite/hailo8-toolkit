@@ -363,7 +363,8 @@ def tree(x, n_ring, n_tot, G):
     R = up(O8, n_per * G)
     _, _, _, lp, rp, rem = _geom(x)
     cx = cell2(lp, rp, rem, G)
-    LOAD = (DOT,) + sum(((DOT, Z, XL, LD) for _ in range(G)), ()) + (DOT,)
+    Z1 = r(0, 0x1100, 0)   # aligner 1: ring and last number := 0 (Z does the same to aligner 0 with 0x880). Without it the second strip gets the last second-input value of the row before added to all its channels (RULES 312)
+    LOAD = (DOT,) + sum(((Z1, Z, XL, LD) for _ in range(G)), ()) + (DOT,)
     B_TOG = r(0, 0, 0x20000)
     ADD2 = (
         DOT,

@@ -93,6 +93,9 @@ def unglue(g, N):
     """layers that join the pieces for readers that need one buffer"""
     q = [N[a] for a in g.inp]
     if g.axis == "w" and wide(g) != "a8_w8_a8":   # no 16-bit join along the width: the shared buffer stays, an exact copy layer reads it
+        if len(q) > GRP:   # 5 pieces or more must stand in the cluster of their reader, where more than 6 find no place: joined in two stages (RULES 311)
+            try: return groups(g, q, one=True)
+            except LY.Unsupported: pass
         a = clone(g, name=g.name + "__b"); return [a, mover(a, g.name)]
     return joinw(g, q) if g.axis == "w" else chain(clone(g, op="concat", cs=[y.o for y in q], c=q[0].o))
 def joined(N):
