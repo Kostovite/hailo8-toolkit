@@ -58,6 +58,18 @@ def stall(s, mode, var, T=None):
             t = S[a] + w.get(a, 0) * (1 - p)
         R[a] = t
     return R
+def inring(s, mode, var):
+    """(steps, input, reader): the ring the PC writes. One block serves one access per step (RULES 103.240), so rows that share a block last stores + fetches of the reader, also behind two joined ports (RULES 320).
+    Measured: uncut 1x1 readers 1.004 - 1.012 of it on 9 shapes, width pieces (every copy is read by one piece only) .757 / .807 against .75 / .79"""
+    import layers as LY
+    best = 0, None, None
+    for a, x in s.L.items():
+        if x.op != "input_layer" or a in s.comp or a in getattr(s, "thru", ()): continue
+        for (k, j), b in zip(s.cons[a], s.ring(a, mode, var)):
+            if k not in var or b["p"] or b["f"] == "row" or 2 * b["S"] > BLK: continue   # a row of more than half a block: writer and reader are mostly in different blocks
+            I, O = s.bufs(k, mode, var); t, _ = LY.ready(s.L[k], I, O, *var[k]); f = bits(t)[11 if j == 0 else 13]; st = x.ho * -(-x.wo // 8) * x.o   # the PC sends the real channels only (3 of a picture)
+            if f and st + f > best[0]: best = st + f, a, k
+    return best
 def writes(s, a, mode, var):
     import layers as LY
     return all(LY.cost(s.L[k], *s.bufs(k, mode, var), *var[k])[1] is None for k in {a, *(k for k, _ in s.cons[a])} if k in var)

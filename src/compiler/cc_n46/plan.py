@@ -323,7 +323,8 @@ def search_(net, log=lambda *a: None, step=1.05):
     if R and os.environ.get("OWN_HEAVYJOIN", "1") == "1":   # streams heavier than one port (a word in 2 steps) with several readers: with joining layers from the start. Glued plans look cheaper and then find no place (res_t_8, RULES 305)
         T0 = min(R)[0]; H_ = [k for k, x in net.L.items() if x.op == "conv" and x.bits == "a8_w8_a8" and 2 * x.ho * up(x.wo, 8) * up(x.o, 8) * 8 > T0 * 1.005]; rd_ = lambda k: [y for y in net.L.values() if k in y.inp]
         J1 = {k + ":join": 1 for k in H_ if len(rd_(k)) > 1}; J2 = {**J1, **{k + ":join": 1 for k in H_ if any(y.op == "conv" and y.s == 2 for y in rd_(k))}}   # pieces of a stride-2 reader lie across the pieces of its writer
-        for J_ in [J1] * bool(J1) + [J2] * (J2 != J1): log("joining layers behind heavy streams", sorted(J_)); [add({**b, **J_}) for b in ([SK, {}] if SK else [{}])]
+        J3 = {k + ":join": 1 for k, x in net.L.items() if x.op == "conv" and x.bits == "a8_w8_a8" and any(y.op == "conv" for y in rd_(k))} if H_ else {}   # behind every cut layer, as in Hailo's own file of hyb_s_8 (RULES 319)
+        for J_ in [J1] * bool(J1) + [J2] * (J2 != J1) + [J3] * (J3 not in (J1, J2, {})): log("joining layers behind heavy streams", sorted(J_)); [add({**b, **J_}) for b in ([SK, {}] if SK else [{}])]
     CA = [k for k, x in net.L.items() if wcol.can(x)] if os.environ.get("OWN_WCOL") is None else []
     if CA:   # 16-bit windows calculated as one layer (wcol.py): all of them, and only those whose detour is slower at one unit per layer
         def low(b, k):
@@ -371,24 +372,25 @@ def rounds(S, build, tries=24, width=4, log=lambda *a: None, now=1 << 60):
     """S = plans, fastest first: [(steps, subclusters, budget, want)]. The fastest ones first, then with growing steps until one can be placed, then twice the plans between that one and the next faster refused one.
     build([(j, *S[j])]) yields (j, steps or None, text); only plans faster than `now` are tried -> number of the best one, [refused]"""
     if any(not w for *_, w in S): i = next(i for i, z in enumerate(S) if not z[3]); q = [z for z in S[i + 1:] if any(k.endswith(":calc") for k in z[3])]; S = S[:i] + (S[i:i + 1] + q if q else [])   # from the plain form on nothing is gained
-    S = [z for z in S if z[0] < now * .98]; best = None; done = {}; step = 1.; fine = 0; L = []
+    S = [z for z in S if z[0] < now * .98]; best = None; done = {}; step = 1.; fine = 0; L = []; easy = set()
     while S and len(done) < tries:
         if best is None:
             c = S[max(done)][0] * step if done else 0; I = []
             for j in range(max(done, default=-1) + 1, len(S)):
                 if S[j][0] >= c and len(I) < width: I.append(j); c = S[j][0] * step
+            if len(I) == width and (e_ := next((j for j in range(I[-1] + 1, len(S)) if S[j][0] >= 1.5 * S[I[0]][0]), None)): I = [e_, *I[:-1]]; easy.add(e_)   # first in the row (results come in this order); one of them is an easy plan: a good file early, then the plans between (RULES 319)
             if not I and len(S) - 1 not in done: I = [len(S) - 1]
             step = step * 1.04 if step > 1 else 1.04
         else:
-            lo = max((j for j in done if done[j] is None and S[j][0] < best[0]), default=-1); I = spread([j for j in range(lo + 1, len(S)) if j not in done and S[j][0] < best[0] * .98], width); fine += 1
-            if fine > 2: break
+            lo = max((j for j in done if done[j] is None and S[j][0] < best[0] and j not in easy), default=-1); I = spread([j for j in range(lo + 1, len(S)) if j not in done and S[j][0] < best[0] * .98], width); fine += 1
+            if fine > 4: break
         if not I: break
         g = build([(j, *S[j]) for j in I])
         for j, cy, e in g:
             done[j] = cy; log("placed" if cy else "placing", *S[j][:2], cy or e)
             if cy is None: L.append((S[j][0], e[:120])); continue
             if not best or cy < best[0]: best = cy, j
-            if all(S[z][0] >= best[0] * .98 for z in I if z > j): break
+            if all(S[z][0] >= best[0] * .98 for z in I if z not in done): break
         g.close()
     return (best and best[1]), L
 CLIMB = int(os.environ.get("OWN_CLIMB", 8))
@@ -417,6 +419,8 @@ def fast(net, out, log=lambda *a: None, C=None):
     """compiles the fastest plan that can be placed (four at a time, OWN_JOBS processes); None if no plan is faster than the plain form (or the net has layers the planner cannot judge)"""
     global _G
     C = C or owncc.C; net = front.load(net) if isinstance(net, str) else net; t = time.time()
+    try: i0 = C(net, log=lambda *a: None).compile(out, plan=False); log("first file, plain form:", i0["bottleneck"]); plain = i0
+    except (Unsupported, KeyError, AssertionError, AttributeError, TypeError, ValueError, IndexError, RuntimeError) as e: log("no plain form:", repr(e)[:120]); plain = None
     try: S = search(net, log)
     except (Unsupported, KeyError, AssertionError, AttributeError, TypeError, ValueError, IndexError) as e: log("no plan:", repr(e)[:160]); return None
     ts = round(time.time() - t, 1); _G = C, net; jobs = max(1, int(os.environ.get("OWN_JOBS", 4))); D = {}; top = [1 << 60]
@@ -432,8 +436,9 @@ def fast(net, out, log=lambda *a: None, C=None):
             P.close()
             for z in A:
                 if os.path.exists(z[-1]): os.remove(z[-1])
+    if plain: top[0] = plain["bottleneck"][1]   # a working file is there from the first seconds on; only faster ones replace it (RULES 319)
     best, L = rounds(S, build, log=log)
-    if best is None: return None
+    if best is None or "i" not in D: return dict(plain, search=ts, refused=L, t_all=round(time.time() - t, 1)) if plain else None
     try: climb(net, S[best][2], D, build, log)
     except (Unsupported, KeyError, AssertionError, AttributeError, TypeError, ValueError, IndexError) as e: log("no climb:", repr(e)[:160])
     return dict(D["i"], search=ts, refused=L, t_all=round(time.time() - t, 1))
