@@ -1,6 +1,8 @@
 """cfgz.py: compressed configuration images as stock writes them (RULES 37, 103.96): one byte dictionary per configuration channel (0 = clusters 0-3, 1 = clusters 4-7), images through the window + 0x400000"""
 import ctypes, os, struct, numpy as np; from hefw import rec, CW
-_L = ctypes.CDLL(os.path.join(os.path.dirname(os.path.abspath(__file__)), "libcfgz.so")); U8 = ctypes.POINTER(ctypes.c_uint8); U32 = ctypes.POINTER(ctypes.c_uint32); q = lambda a, t: a.ctypes.data_as(t)
+_H = os.path.dirname(os.path.abspath(__file__)); _F = next((f for f in (os.path.join(_H, "../../../build/libcfgz.so"), os.path.join(_H, "libcfgz.so")) if os.path.exists(f)), None)
+if not _F: raise ImportError("build/libcfgz.so is missing: run make (source: src/compiler/cpp/cfgz.c)")
+_L = ctypes.CDLL(_F); U8 = ctypes.POINTER(ctypes.c_uint8); U32 = ctypes.POINTER(ctypes.c_uint32); q = lambda a, t: a.ctypes.data_as(t)
 _L.enc.restype = _L.dec.restype = ctypes.c_long; _L.enc.argtypes = _L.dec.argtypes = [U8, ctypes.c_long, U32, U8, ctypes.c_long]
 def dictionary(images):
     """62 words: 0, the 56 most frequent byte values, 5 empty (as in stock files)"""

@@ -48,7 +48,7 @@ def rewrite(x, clone):
             if x.bits == "a16_w16_a16":
                 for L in (4, 2):
                     kh = wcol.laneheight(x.k, g["dh"], L, x.s)
-                    if x.ho % L == 0 and x.ho >= 2 * L and 2 * 4 * x.c * (kh * x.kw + 2) <= 0x4000:
+                    if x.ho % L == 0 and x.ho >= 2 * L and 2 * 4 * x.c * (kh * x.kw + 2) <= 0x4000 - 64:   # a weight memory filled to the last byte gives wrong values (hard_dw5_16: 64 channels x 256 bytes wrong, 56 exact; RULES 310)
                         return [clone(x, op="conv", gr=4, groups=1, P=wcol.lanekernel(x, g["dh"], 0, L), g=dict(g, kh=kh, dh=1, rl=L, sl=0, zpr=1), geo=None)]
             else:
                 for L in (8, 4):   # 8 rows at once if their weights fit into the 16 KB, else 4: twice the steps, but bigger pieces (one reader takes at most 6 pieces)

@@ -45,7 +45,7 @@ OWNCC_OBJS := $(patsubst src/compiler/cpp/%.cpp,$(BUILD)/obj/compiler/%.o,$(OWNC
 QUANT_SRCS := $(wildcard src/quant/*.cpp)
 QUANT_OBJS := $(patsubst src/quant/%.cpp,$(BUILD)/obj/quant/%.o,$(QUANT_SRCS))
 
-TARGETS := $(BUILD)/hvengine $(BUILD)/libowncc.a $(BUILD)/h8roofline $(BUILD)/h8placer $(BUILD)/h8parter $(BUILD)/test_kernels $(BUILD)/h8c
+TARGETS := $(BUILD)/hvengine $(BUILD)/libowncc.a $(BUILD)/h8roofline $(BUILD)/h8placer $(BUILD)/h8parter $(BUILD)/libcfgz.so $(BUILD)/test_kernels $(BUILD)/h8c
 
 ifneq ($(ORT),)
   TARGETS += $(BUILD)/ownquant
@@ -98,6 +98,10 @@ $(BUILD)/h8placer: src/compiler/cpp/placer_fast.cpp $(BUILD)/libowncc.a
 $(BUILD)/h8parter: src/compiler/cpp/parter_fast.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $< -o $@ -pthread
+
+$(BUILD)/libcfgz.so: src/compiler/cpp/cfgz.c
+	@mkdir -p $(dir $@)
+	$(CC) -O2 -shared -fPIC -o $@ $<
 
 # 3. Pluggable SIMD kernels (scalar / AVX2 / AVX-512 / ARM NEON)
 $(BUILD)/obj/kernels/%.o: src/runtime/kernels/%.cpp src/runtime/kernels/api.hpp

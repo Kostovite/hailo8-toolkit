@@ -140,6 +140,7 @@ PAIR = os.environ.get("OWN_PAIR", "1") == "1"
 SLACK = float(os.environ.get("OWN_SLACK", "0"))
 class Leaf(Exception): """streams heavier than a port with many readers: copies with 2 or 3 readers each first (RULES 305)"""
 class C:
+    pair = False; nodiv = 0   # big.py divides without compile_ (RULES 310)
     def __init__(s, net, log=None, want=None):
         s.net0 = net; s.net00 = getattr(s, 'net00', net); s.want = dict(want or {}); s.asked = getattr(s, 'asked', bool(s.want)); net = s.legal2(net); s.net = net; s.L = collections.OrderedDict((k, x) for k, x in net.L.items() if x.op not in ("output_layer", "glue")); s.log = log or (lambda *a: None); s.why = list(net.why); s.cons = collections.defaultdict(list)
         for k, x in net.L.items():
@@ -689,6 +690,7 @@ class C:
             if t: r = json.loads(t)
             else:
                 p = subprocess.run(["nice", OR, HERE + "/corefind.py"], input=json.dumps(q), capture_output=True, text=True); r = json.loads(p.stdout) if p.returncode == 0 and p.stdout.strip() else None
+                if p.returncode: s.log(f'corefind.py failed: {p.stderr.strip()[-200:]}')   # it was missing in the toolkit for a while and nobody saw it
                 KEPT.put(h, json.dumps(r))
         if not r: return set(K), set(), False
         ids = {i for i, k in lay.items() if k in r}; far = {N[b][1][1] for a, b, _ in E if a in ids or b in ids for b in (a, b) if N[b][0] == "MEMORY" and N[b][1][0] == "in"}; return set(r), far & set(s.cl), True
