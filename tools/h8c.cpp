@@ -26,7 +26,7 @@ static void print_main_help() {
         "COMMANDS:\n"
         "  quant    NET.onnx OUT.har [options]\n"
         "           C++17 ONNX rewriter + 8-bit/16-bit/2-table quantizer (`ownquant`).\n"
-        "           Supports --calib IMAGES.npy, --bits 8|16, --mode speed|balanced|accuracy|auto,\n"
+        "           Supports --calib IMAGES.npy, --bits 8|16, --mode accuracy (default)|auto|balanced|speed,\n"
         "           --forms direct|lower|fine|atoms|free|auto, --parts N|auto.\n\n"
         "  compile  IN.har OUT.hef [options]\n"
         "           Zero-search closed-form Hailo-8 compiler (Rules 1-301).\n"
@@ -42,7 +42,7 @@ static void print_main_help() {
         "           Zero-copy heterogeneous pipeline runner (`cohost`): overlaps Hailo-8 PCIe DMA,\n"
         "           CPU SIMD (AVX2 / AVX-512 / ARM NEON), and CUDA (sm_52+) compute stages on shared memory.\n\n"
         "EXAMPLES:\n"
-        "  hailo-h8c quant   model.onnx model.har --calib calib.npy --mode auto\n"
+        "  hailo-h8c quant   model.onnx model.har --calib calib.npy\n"
         "  hailo-h8c compile model.har  model.hef\n"
         "  hailo-h8c profile model.onnx --cores 16 --batch 4\n"
         "  hailo-h8c cohost  plan.txt   0000:02:00.0 8 64 --in in.raw --out out.raw\n");

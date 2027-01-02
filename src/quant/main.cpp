@@ -77,7 +77,8 @@ const char* HELP = "use: ownquant NET.onnx OUT.har [--calib IMAGES.npy] [--bits 
     "  --calib  float images as the net gets them, (n, height, width, channels) or (n, channels, height, width); without it smooth random images are used and the ranges are only a guess\n"
     "  --high   layers with 16 bits, the others have --bits;   --target: 8 bits except the fewest layers that must have 16 to reach DB dB on calibration images left out of the fit\n"
     "  --parts  curves (silu, gelu, ..) as the sum of N tables, or auto: more tables where they pay (--gain dB for twice the work, at most --cap times the work)\n"
-    "  --mode   speed | balanced | accuracy | auto: every layer gets 8 bit, 16 bit or 16 bit with two tables, by measurement.  auto: the cheapest net with --enough dB (45), or within --within dB (1) of the best where that is out of reach; --max-work X: at most X times the 8-bit work\n"
+    "  --mode   accuracy (default: the most accurate model) | auto | balanced | speed: every layer gets 8 bit, 16 bit or 16 bit with two tables, by measurement.  auto: the cheapest net with --enough dB (45), or within --within dB (1) of the best where that is out of reach; --max-work X: at most X times the 8-bit work\n"
+    "  Plain 8 bits for all layers: --bits 8.   Outputs have a step per channel; one step for all: --set out=0\n"
     "  --forms auto | direct | lower | fine | atoms | free: rewrites operators the chip does not have (needs ONNX Runtime); auto: the form with the most dB (measured on --score, else on the calibration images)\n"
     "  --rewritten OUT.onnx: writes the rewritten model;   --only: .. and nothing else;   --others: every other form that worked is written too (OUT.2.har, OUT.2.onnx ..), best first\n"
     "  --most N layers judged one by one with --target (larger nets: in groups);   --centred: the mean of every channel does not count as signal\n";
@@ -99,7 +100,7 @@ int main(int n, char** v) {
     double target = 0, within = 1, work = 1e300, enough = 45;
     i64 most = 1 << 30;
     Str mode;
-    bool talk = false, centred = false, only = false, others = false;
+    bool asked = false, out_set = false, talk = false, centred = false, only = false, others = false;
     Str forms, rewritten;
     const std::map<Str, double Opt::*> F{{"out", &Opt::out}, {"pos", &Opt::pos}, {"room", &Opt::room}, {"wide", &Opt::wide}, {"floor", &Opt::floor}, {"clip", &Opt::clip}, {"wclip", &Opt::wclip}, {"perch", &Opt::perch}, {"refit", &Opt::refit}, {"ridge", &Opt::ridge}, {"second", &Opt::second}, {"maxd", &Opt::maxd}, {"biasfix", &Opt::biasfix}, {"shrink", &Opt::shrink}, {"levels", &Opt::levels}, {"gains", &Opt::gains}, {"small16", &Opt::small16}};
     try {
@@ -132,6 +133,12 @@ int main(int n, char** v) {
             else pos.push_back(a);
         }
         if (pos.size() != 2) { std::fputs(HELP, stderr); return 2; }
+        // nothing asked about the width of the layers: the most accurate model (--mode accuracy), outputs with a step per channel
+        for (int i = 1; i < n; i++) for (const char* k : {"--mode", "--bits", "--high", "--target", "--parts"}) if (Str(v[i]) == k) asked = true;
+        if (!asked) mode = "accuracy";
+        for (int i = 1; i < n; i++) if (!std::strncmp(v[i], "out=", 4)) out_set = true;
+        if (!out_set) o.out = 1;
+        if (forms.empty()) try { build(pos[0]); } catch (const Unsupported& e) { std::fprintf(stderr, "not direct: %s; operators are rewritten (--forms auto)\n", e.what()); forms = "auto"; }
         if (!std::getenv("OMP_NUM_THREADS")) omp_set_num_threads(std::min(mode.empty() && !target ? 12 : 24, omp_get_max_threads()));  // one net: more threads only wait for each other (measured: 12 fastest)
         const auto t0 = std::chrono::steady_clock::now();
         const Log log = talk ? Log([](const Str& s) { std::printf("%s\n", s.c_str()); std::fflush(stdout); }) : Log();

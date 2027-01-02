@@ -31,7 +31,7 @@ make ORT=/path/to/onnxruntime-linux-x64-1.18.0 WITH_HAILORT=1 USE_CUDA=1 -j inst
 
 ### Unified CLI (`hailo-h8c`)
 ```bash
-hailo-h8c quant   model.onnx model.har --calib calib.npy --mode auto
+hailo-h8c quant   model.onnx model.har --calib calib.npy
 hailo-h8c compile model.har  model.hef
 hailo-h8c sim     plan.hve   in.bin out.bin
 hailo-h8c profile model.onnx --cores 16 --batch 4
@@ -47,7 +47,7 @@ Running `make install` installs 5 prefixed commands into `~/.local/bin/` (overri
 | Command | Role | What It Does | Example |
 |---|---|---|---|
 | **`hailo-h8c`** | Unified entry point | Single CLI wrapping `quant`, `compile` (zero-search `cc_n46` with all-8 L4 engines, `op[0]` DMA pre-fetch, resident weights), `sim`, `profile` (direct `.onnx` input), and `cohost`. | `hailo-h8c compile model.har model.hef` |
-| **`hailo-ownquant`** | Rewriter + Quantizer (C++17) | Rewrites unsupported ONNX ops (RoPE, Attention, STFT, CumProd, MaxUnpool, Swish, etc.) and quantizes to optimal 8-bit / 16-bit / multi-table PWL `.har` with zero Hailo SDK. | `hailo-ownquant model.onnx model.har --calib calib.npy --mode auto` |
+| **`hailo-ownquant`** | Rewriter + Quantizer (C++17) | Rewrites unsupported ONNX ops (RoPE, Attention, STFT, CumProd, MaxUnpool, Swish, etc.) and quantizes to optimal 8-bit / 16-bit / multi-table PWL `.har` with zero Hailo SDK. | `hailo-ownquant model.onnx model.har --calib calib.npy` |
 | **`hailo-hvengine`** | Bit-exact Simulator (C++17 + OpenMP) | Runs exact Hailo-8 silicon integer arithmetic (`2,288 / 2,289` corpus parity) without a physical chip. Ideal for verifying SNR/dB and debugging precision before hardware deployment. | `HVE_TIME=1 hailo-hvengine plan.hve in.bin out.bin` |
 | **`hailo-h8roofline`** | 26 TOPS Roofline & Cut Solver (C++17) | Evaluates closed-form Rules 1–301 in milliseconds to diagnose per-layer bottlenecks (`compute`, `wire`, `dw_sparse`, `bit16_quad`, `non_mac`) and find the optimal split between Hailo-8 and CPU SIMD / GPU. | `hailo-h8c profile model.onnx --cores 16 --batch 4` |
 | **`hailo-h8placer`** | Bitmask Cluster Placer (C++17) | 128-bit bitmask MRV + forward-checking cluster placement solver (`3.5×` faster placement than Python OR-Tools CP-SAT, verified `0 / 1,048,576` diffs on Hailo-8 silicon). Automatically used as fast-path by `hailo-h8c compile`. | `hailo-h8placer wiring_hailo8.json < clusters.json` |

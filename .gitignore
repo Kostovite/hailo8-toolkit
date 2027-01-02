@@ -16,3 +16,4 @@ hailort.log
 acceleras.log
 allocator.log
 legacy/
+*.log
