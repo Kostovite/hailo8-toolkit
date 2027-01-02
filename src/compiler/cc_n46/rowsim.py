@@ -103,7 +103,7 @@ def tune(s, mode, var, most=6):
             old = dict(s.blk); R0 = s.ring(a, mode, var); seen = [z["n"] for z in R0]
             for more in range(1, 23):   # whole blocks until the ring holds a row more, then two, four, eight rows: one block can be less than a row
                 s.blk = dict(old); s.blk[a] = old.get(a, 0) + more; R = s.ring(a, mode, var)
-                if sum(z["b"] for z in R) > 22: break
+                if (sum if a in s.thru else max)(z["b"] for z in R) > 22: break   # one ring for all readers, or a copy for each (RULES 340)
                 g = max(z["n"] - y["n"] for z, y in zip(R, R0))
                 if g < 1 or [z["n"] for z in R] == seen or g not in (1, 2, 4, 8) and more > 1 and g < 8: continue
                 seen = [z["n"] for z in R]; q = f()

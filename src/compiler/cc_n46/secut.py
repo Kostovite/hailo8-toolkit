@@ -17,7 +17,8 @@ def pieces(x, a, clone, src=None):
             if not src[0]: q["c0"] = {0: c0}
         out.append(clone(x, P=P, **q))
     return out
-def run(T, legal):
+def run(T, legal, forms={}):
+    """forms: a 16-bit depthwise layer that gets row lanes (RULES 293) stays whole: one layer controller for any number of channels instead of one per 64 (RULES 338)"""
     clone, want = legal.clone, collections.OrderedDict(); R = collections.defaultdict(list); [R[a].append(k) for k, x in T.items() for a in x.inp]; done = {}
     if not legal.GLUE: return plain(T, legal, R)
     def put(k, q, keep=True):
@@ -27,7 +28,7 @@ def run(T, legal):
         s = T[d.inp[0]]; r = R[s.name]
         if len(r) == 1 and s.op == "conv" and s.groups == 1 and up(d.c, a) > 4 and s.name not in done: put(s.name, pieces(s, 4 * a, clone))
     for k, x in T.items():
-        if x.op == "dw" and x.bits == "a16_w16_a16" and x.k in (1, 3) and x.c > W16 and not getattr(x, "keep", False) and x.c % 8 == 0:
+        if x.op == "dw" and x.bits == "a16_w16_a16" and x.k in (1, 3) and x.c > W16 and not getattr(x, "keep", False) and x.c % 8 == 0 and not str(forms.get(k, "")).startswith(("lane", "whole!")):
             r = R[k]; y = T[r[0]] if len(r) == 1 else None; a = W16
             z = [T[q] for q in R[y.name]] if y is not None and y.op == "activation" else []; m = next((q for q in z if big(q, T, R)), None); a = min(a, width(m)) if m is not None else a
             front_(x, a); n = put(k, pieces(x, a, clone, [None]), keep=not z)

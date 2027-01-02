@@ -889,7 +889,7 @@ class C:
                     break   # too deep for a buffer: the smaller depth is next
                 if tried > (getattr(s, "tries", 0) or 1e9): raise Unsupported(why)
                 try:
-                    PL = s.place(N, E, min(seconds, 20), seed=seed); cl0 = dict(s.cl)
+                    PL = s.place(N, E, min(seconds, 20) if not os.environ.get("OWN_PLACESEC") else int(os.environ["OWN_PLACESEC"]), seed=seed); cl0 = dict(s.cl)
                     def _apply_l4(nets_, mv_):
                         if not getattr(s, "l4_reqs", None): return nets_, []
                         import l4p
@@ -940,6 +940,9 @@ class C:
                 if P["t"] == "OUT" and s.L[P["a"]].op != "input_layer" and (w := wsteps(s.L[P["a"]]) // (2 if P.get("wide") else 1)) > s.bottleneck[1]: s.log(f"wire of {P['a']} between clusters: {w} steps"); s.bottleneck = P["a"] + " (wire)", w
         if os.environ.get("OWN_OWNBLK", "1") != "0" and (w := access.worst(s, mode, var)) and w[0] > s.bottleneck[1]: s.log(f"memory block of {w[1]}, read by {w[2]}: {w[0]} accesses"); s.bottleneck = w[1] + " (memory block)", w[0]
         if not s.mc and (w := access.inring(s, mode, var))[0] > s.bottleneck[1]: s.bottleneck = f"{w[1]} read by {w[2]} (memory block)", w[0]
+        if os.environ.get("OWN_SIMDUMP"):   # placement for the whole-chip simulation (RULES 342)
+            import pickle; mp_ = {cl0[k]: s.cl[k] for k in cl0}
+            with open(os.environ["OWN_SIMDUMP"], "wb") as f_: pickle.dump(dict(N={c: [tuple(z) for z in v] for c, v in N.items()}, E={c: list(v) for c, v in E.items()}, PL={c: list(v) for c, v in PL.items()}, move=mp_, ports=[{k: P.get(k) for k in ("t", "cl", "node", "a", "dst", "to", "host", "wide")} for P in s.ports]), f_)
         st_ = access.stall(s, mode, var)
         if (w := max(((v_, k) for k, v_ in st_.items()), default=(0, 0)))[0] > s.bottleneck[1]: s.bottleneck = w[1] + " (stores)", round(w[0])
         if not s.mc:   # a result on its way to the PC: 1.0262 x words + 16.5 steps per row, measured on 8 shapes (RULES 318); the picture coming in reaches the full port

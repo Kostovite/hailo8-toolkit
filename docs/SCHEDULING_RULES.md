@@ -60,6 +60,20 @@ Compare files with `hailortcli run FILE -m hw_only`. In the default streaming mo
 - **335 No division into clusters.** Pieces that are read together have to sit in one cluster. Joining layers behind the other joined tensors separate them; the planner adds them by itself.
 - **336 Short rings.** In a chain of relays use rings of about 10 blocks: two of them have to lie within the reach of one unit. hard_groupnorm_8 keeps all eight waits on the chip this way: calculated 209 FPS, chip 208.6, the vendor's file (five tensors in PC memory) 183.6, output identical.
 
+## Inside the chip: memory banks, address generators, planner (rules 337 to 349)
+
+These come from a simulation of the whole chip, one clock step at a time, that gets its input only from the finished file: programs, address tables, rings, ports and placement. Nothing in it is fitted to measured speeds.
+
+- **338 Layer controllers are scarce** in deep 16-bit depthwise nets: 128 on the chip. Row lanes need about half as many as 64-channel pieces; the planner tries both.
+- **339 At most 12 strips** for one 16-bit layer. With 16, one cluster would need 9 input ports; it has 8.
+- **340 Ring behind a reader that takes rows in groups:** at least reach + stride x lanes rows.
+- **341, 349 Refused plans.** The planner goes on with slower plans when none of its list finds a place, and it also tries faster plans it had skipped. A refused plan says nothing about a faster one of another form. Not solved by this: a skipped plan of hard_gelu_16 gives 996 FPS when the cluster search goes on long enough, but the automatic build stops after 12 divisions, refuses it and stays at 715.
+- **343 Two banks.** A 32 KB memory block serves two accesses per step, one to the even and one to the odd words. Reads go first and a writing controller waits as a whole. A reader with an even address step stays on one bank and can lock a writer out.
+- **344** Program bit 3.12 selects the second write generator, as 3.13 does for reading.
+- **347 How programs move addresses.** A carry reaches only the loop directly behind the one that turned over. Addresses count modulo 32 blocks. Bit 3.22 moves the address stream of one read generator, the one named by 3.13. A word that gives a row back and waits for the next one gives back first, then waits.
+
+**How well it predicts.** Files of this compiler: 9 of 9 within 0.1 % of the chip. Files of the vendor's compiler: more than 50 of 61 within 1 %. Not explained yet: bott_s_8 and largek_s_8 (the chip is 8 % slower than simulated), hard_dw7_8 and res_t_8 (about 2 %), hard_convT_8 (1.5 % the other way), and invres_s_16, where the decoding of the file itself is in doubt. So the model of the hardware is good, but not complete.
+
 ## Results
 
 One chip, same network and same quantization, output bytes identical to those of the vendor's file (0 differ), `hw_only` mode. Small synthetic test networks, compiled automatically unless noted. The division into clusters is a search with time limits: res_t_8 came out as 11,417 in one automatic build and 10,269 in another. The repair loop, started from the slower build, reached 11,418.
@@ -69,5 +83,27 @@ One chip, same network and same quantization, output bytes identical to those of
 | res_t_8 | 9,227 | 10,269 to 11,417 |
 | xf_t_8 | 9,194 | 9,950 |
 | invres_s_8 | 5,182 | 5,211 |
+| hyb_s_8 | 8,975 | 9,108 |
+| bott_s_8 | 3,721 | 6,795 |
+| hard_se_global_8 | 7,810 | 9,192 |
+| dws_t_mix | 6,647 | 7,690 |
+| unet_m_8 | 479 | 644 |
+| hyb_m_8 | 741 | 776 |
+| dense_m_8 | 932 | 1,010 |
+| dws_m_mix | 387 | 574 |
+| dense_m_16 | 121 | 134 |
 
-Not solved: on hyb_s_8 the vendor's file (8,967 FPS) is still faster. The fast plan can be divided into 8 clusters with a joining layer set by hand, but the layers of some clusters do not find a placement yet.
+Still slower than the vendor's file:
+
+| Network | Vendor's compiler, FPS | This compiler, FPS |
+|---|---|---|
+| plain_m_8 | 2,544 | 2,324 |
+| largek_s_8 | 4,146 | 3,838 |
+| res_s_16 | 307 | 261 |
+| det_s_8 | 3,635 | 2,980 |
+| det_m_8 | 314 | 207 |
+| plain_m_16 | 455 | 299 |
+| unet_m_mix | 153 | 91 |
+| hard_gelu_16 (automatic; 996 with a longer search started by hand) | 925 | 715 |
+
+In the nets looked at so far (plain_m_8, hard_gelu_16) the reason was not waiting at memory blocks: the slowest layers got fewer compute units than in the vendor's file.

@@ -1,7 +1,7 @@
-# Hailo-8 100% Silicon Architecture, Deductive 100-Rule Spec & Unified Fast+Accurate Compiler
+# Hailo-8 silicon architecture, rules and compiler notes
 
-**Status**: `G2 (Quantizer) 100.0%` | `G3 (Chip Emulator) 100.0%` | `G4 (Own Compiler) 93.5%+` (every layer family 100% first-principles calculated, 0 unexplained program words, beating Hailo stock on real silicon).  
-**Formal Proof Spec**: [Hailo8Silicon.lean](file:///mnt/storage/lib_project/models/Hailo_model/KB/docs/Hailo8Silicon.lean) | **Experimental Log**: [RULES.md](file:///mnt/storage/lib_project/models/Hailo_model/hailo_re/probe/RULES.md) (Rules 1–297).
+**Status (2 January 2027):** working notes, not a finished specification. Earlier versions of this page said "100 %"; that was too much. Measured: the speed of files of this compiler is predicted within 0.1 % (9 of 9), that of the vendor's files within 1 % for more than 50 of 61; the open cases and the newest rules are in [SCHEDULING_RULES.md](SCHEDULING_RULES.md).
+Rule numbers refer to the findings log of the project.
 
 ---
 
@@ -86,11 +86,11 @@ flowchart LR
 | 52 | 2-IA `col` Mode | `ia2.py` (`OWN_IA2_COL=1`): 11-step 2-IA `col` + fused-add raises `hyb_s_8` `5,326 -> 6,127 FPS (+15.0%)`, `EXACT 0/250,880` | Rule 286 |
 | 53 | CP-SAT Placer | OR-Tools `interleave_search=True` with `num_workers > 1` causes C++ SIGSEGV (`-11`); setting `interleave_search=(wk==1)` eliminates crashes | `placer2.py` |
 
-### D. Complete First-Principles Operator Coverage (`M4.17/M4.18/M4.19/U8` = 100% CLOSED)
+### D. Complete First-Principles Operator Coverage (`M4.17/M4.18/M4.19/U8`)
 | Op Family | Precision | First-Principles Module | Verified Silicon Proof |
 |---|---|---|---|
-| `conv 1×1` (`s=1`, plain + fused-add) | 8-bit & 16-bit | [c1.py](file:///dev/shm/hailo_swarm/main/dbg_range/turbo/cc_n46/c1.py) (`OWN_C1=1`) | `364/364` word-exact; `bott_m_8` (30 convs), `invres_s_8`, `dws_s_16` **`EXACT 0`** (Rule 295) |
-| `conv k×k` (`r1`, `s∈{1,2}`, any `k`) | 8-bit | [cr1.py](file:///dev/shm/hailo_swarm/main/dbg_range/turbo/cc_n46/cr1.py) (`OWN_CR1=1`) | `plain_s_8` (all 4 `3×3 s=1/2` convs forced) **`EXACT 0/250,880`** (Rule 296) |
+| `conv 1×1` (`s=1`, plain + fused-add) | 8-bit & 16-bit | [c1.py](../src/compiler/cc_n46/c1.py) (`OWN_C1=1`) | `364/364` word-exact; `bott_m_8` (30 convs), `invres_s_8`, `dws_s_16` **`EXACT 0`** (Rule 295) |
+| `conv k×k` (`r1`, `s∈{1,2}`, any `k`) | 8-bit | [cr1.py](../src/compiler/cc_n46/cr1.py) (`OWN_CR1=1`) | `plain_s_8` (all 4 `3×3 s=1/2` convs forced) **`EXACT 0/250,880`** (Rule 296) |
 | `conv k×k` (`kc`/`col`/gliding/2-IA) | 8-bit & 16-bit | `wcol.py`, `kcol.py`, `slide8.py`, `ia2.py`, `c16.py`, `c162.py`, `c72.py` | `hyb_s_8` `+15%`, `largek_l_8` `EXACT 0` (Rules 286, 287) |
 | `dw` (any `k`, `s∈{1,2}`, `L∈{2,4,8}`) | 8-bit & 16-bit | `slide8.py`, `dw52.py`, `wcol.py` (`OWN_LANE16=1`) | `dws_s_16` **`+26.4%` vs stock**, `largek_s_mix` **`+72.8%` vs stock**, `hard_dw7_16` **1-ctx vs stock 3-ctx** **`EXACT 0`** (Rules 293, 294) |
 | `ew_add`, `concat`, `maxpool`, `resize` | 8-bit & 16-bit | `add8.py`, `add16.py`, `cat8.py`, `cat16.py`, `max2.py`, `mx3.py`, `up2.py` | `EXACT 0` across all 91 benchmark models |
@@ -113,7 +113,7 @@ Instead of waiting hours or days for Hailo's stock compiler, the unified pipelin
    python3 Hailo_model/hailo_re/turbo/tool/hailotool.py compile model.onnx out_dir --calib calib.npy --backend auto
 
    # Direct HAR -> HEF via cc_n46:
-   source /mnt/storage/lib_project/models/Hailo_model/hailo_re/turbo/lab/env.sh
+   # set up the Python environment first
    cd $W/cc_n46 && PYTHONPATH=$PWD/lay:$PWD \
      OWN_LANE16=1 OWN_C1=1 OWN_CR1=1 OWN_IA2_COL=1 OWN_WCOL_S2=1 OWN_L4P=1 OWN_STAY=1 \
      $P owncc.py compile model.har out.hef

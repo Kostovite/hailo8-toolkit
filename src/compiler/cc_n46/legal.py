@@ -501,7 +501,7 @@ def run(net, want={}):
         for y in [net.L[k].name] + list(net.L[k].inp if net.L[k].op == "output_layer" else []):
             if y in T_ and T_[y].op == "concat": T_[y].tohost = True
     if LY.add16.ON: LY.add16.fuse(T_, clone)
-    att.fold(T_); T_ = secut.run(T_, sys.modules[__name__])
+    att.fold(T_); T_ = secut.run(T_, sys.modules[__name__], want)
     N = collections.OrderedDict(); todo = collections.deque(T_.values()); keep = set()
     G16 = w16.groups(T_)
     while todo:
@@ -515,7 +515,7 @@ def run(net, want={}):
         if x.op == "conv" and len(x.inp) == 2 and str(want.get(x.name, "")).startswith("skip"):
             w = want[x.name]; want = {**{a: b for a, b in want.items() if a != x.name}, **({x.name: w[5:]} if w[4:5] == "+" else {})}; todo.extendleft(reversed(skipjoin(x, N))); continue
         if getattr(x, "ex", None) and not getattr(x, "g", None) and not getattr(x, "glide", 0) and x.name not in want: N[x.name] = x; continue   # the planner has not chosen its form yet
-        if x.op == "dw" and want.get(x.name) == "whole": N[x.name] = x; continue   # the planner has not chosen its form yet
+        if x.op == "dw" and want.get(x.name) in ("whole", "whole!"): N[x.name] = x; continue   # the planner has not chosen its form yet
         if re.fullmatch(r"gw?\d+", os.environ.get("OWN_GLIDE", "")) and wcol.canglide(x) and x.name not in want and "__" not in x.name and (getattr(x, "geo", None) or getattr(x, "geo0", None)) and -(-x.wo // 8) >= int(os.environ["OWN_GLIDE"].strip("gw")): want = {**want, x.name: os.environ["OWN_GLIDE"]}   # tests
         if x.op == "conv" and re.fullmatch(r"gw?\d+", str(want.get(x.name, ""))): q = cutglidew(x, int(want[x.name][2:])) if want[x.name][1] == "w" else cutglide(x, int(want[x.name][1:])); want = {a: b for a, b in want.items() if a != x.name}; todo.extendleft(reversed(q)); continue
         if x.op == "dw" and re.fullmatch(r"k\d+", str(want.get(x.name, ""))) and x.k == 3 and x.bits != "a8_w8_a8" and len(x.inp) == 1: x = dense(x, x.c)   # the form was chosen for the conv this layer becomes further down (dws_t_mix: crash)
