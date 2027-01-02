@@ -376,6 +376,30 @@ FAN = int(os.environ.get("FAN", 4))   # most outputs of one layer seen in stock 
 TREE = os.environ.get("OWN_TREE", "1") == "1"
 TWIN = False   # big.py: joins and adds with too many readers are computed twice (few steps) before a copy layer (channels x channels weights) is tried
 LEAF = {}   # layer -> most readers of one copy (owncc.refine; RULES 305)
+RELAY = {}; PARK = {}
+def parks(net, N):
+    """want["A>K:park"] = rows: tensor A waits for its reader K in the memory of the PC. It leaves through an output port and comes back through an input port of the same load; the runtime links the two with a ring of that many rows (RULES 332). For branches longer than relays can hold; costs 2 x the tensor on the link"""
+    ins = list(net.inputs); outs = list(net.outputs)
+    for e, rows in PARK.items():
+        a, k = e.split(">"); x = N.get(a); use = [y for y in N.values() if y.name.split("__")[0] == k and a in y.inp]; w = 4 if x is not None and x.bits.endswith("a16") else 8
+        if x is None or not use or x.op in ("input_layer", "glue") or x.o % w or -(-x.wo // w) * 8 * x.o % 512 or any(N[q].op == "output_layer" and a in N[q].inp for q in N): raise LY.Unsupported(f"layer {a}: cannot wait in the PC for {k} (rows of a multiple of 512 bytes only)")
+        b = f"{a}__back{len(ins)}"; o = f"{a}__mem"; c = dict(h=x.ho, w=x.wo, c=x.o, ho=x.ho, wo=x.wo, o=x.o, k=1, kw=1, s=1, sw=1, out=[], P={}, act=None, pad=None, qp={}, prm={}, groups=1, bits=x.bits)
+        if o in N: raise LY.Unsupported(f"layer {a}: waits in the PC once only")
+        y = type(x)(name=b, full=f"{x.full}__back", op="input_layer", inp=[], cs=[], orig=x.orig, ctx=True, raw=False, pk=False, park=a, rows=rows, **c); z = type(x)(name=o, full=o, op="output_layer", inp=[a], cs=[x.o], orig=o, mem=True, park=b, rows=rows, **c)
+        for q in use: q.inp = [b if v == a else v for v in q.inp]
+        L = [(b, y), *N.items(), (o, z)]; N.clear(); N.update(L); ins.append(b); outs.append(o)
+    if PARK: net.hosts = (len(net.inputs), len(net.outputs)); net.inputs = ins; net.outputs = outs
+    return N
+def relays(N):
+    """want["A>K:relay"] = n: n exact copies one after the other between tensor A and its reader K. The short branch of a long skip connection stores the rows the long branch is behind; one output unit reaches 22 blocks, every copy adds as many (RULES 326)"""
+    for e, n in RELAY.items():
+        a, k = e.split(">"); x = N.get(a); use = [(y, i) for y in N.values() if y.name.split("__")[0] == k for i, q in enumerate(links(y)) if q == a]
+        if x is None or not use or wide(x) != "a8_w8_a8" or x.o % 8 or x.o < 16 or x.op in ("input_layer", "glue"): raise LY.Unsupported(f"layer {a}: no relay to {k}")
+        new = []; src = x
+        for j in range(n): c = halves(src, f"{a}__r{j}_{k}"); c.relay = (j, n); new.append(c); src = c
+        for y, i in use: y.inp = [src.name if q == a else q for q in y.inp]
+        L = list(N.items()); at = 1 + [b for b, _ in L].index(a); L[at:at] = [(c.name, c) for c in new]; N.clear(); N.update(L)
+    return N
 def fanout(N, want={}):
     """layer with more than FAN consumers: the later ones read a copy"""
     read = None   # readers per tensor; counted again only after a change
@@ -466,7 +490,7 @@ def direct(N):
         else: raise LY.Unsupported(f"layer {x.name}: the pieces of a 16-bit product and of the layer behind it differ")
 def run(net, want={}):
     """want = {layer name: number of pieces, or one of ways()} (asked for by the mapper)"""
-    NOGLUE.update(joins(want)); LEAF.clear(); LEAF.update({k[:-5]: int(v) for k, v in want.items() if k.endswith(":leaf")}); want = {k: v for k, v in want.items() if not k.endswith((":join", ":leaf"))}
+    NOGLUE.update(joins(want)); LEAF.clear(); LEAF.update({k[:-5]: int(v) for k, v in want.items() if k.endswith(":leaf")}); RELAY.clear(); RELAY.update({k[:-6]: int(v) for k, v in want.items() if k.endswith(":relay")}); PARK.clear(); PARK.update({k[:-5]: int(v) for k, v in want.items() if k.endswith(":park")}); want = {k: v for k, v in want.items() if not k.endswith((":join", ":leaf", ":relay", ":park"))}
     want = {**want, **{k[:-3]: v for k, v in want.items() if k.endswith("__m") and re.fullmatch(r"cut\d+", str(v))}}   # product and the layer behind it: the same pieces (direct)
     T_ = collections.OrderedDict((x.name, clone(x)) for x in net.L.values()); mm.grid(T_)   # tokens stay on their map
     for k in [k for k, x in T_.items() if x.op == "space_to_depth"]:   # before anything is split: the channel order goes into the weights behind
@@ -601,6 +625,6 @@ def run(net, want={}):
         if hasattr(y, "c0"): have = [y.cs[j] if j in y.c0 else h for j, h in enumerate(have)]
         if getattr(y, "ex", None) and y.op == "conv": need = [have[0]] if have[0] >= y.ex["C"] + y.ex["at"] + y.o else [y.ex["C"] + y.ex["at"] + y.o]   # reads the join of both inputs, every piece its own channels of the second
         if y.op not in ("input_layer", "output_layer") and have != need: raise LY.Unsupported(f"layer {k}: inputs have {have} channels, expected {need}")
-    GLUE and joined(N); readers(N); net.L = fanout(N, want); n = collections.Counter(a for y in net.L.values() for a in links(y) if net.L[a].op not in ("input_layer", "glue"))
+    GLUE and joined(N); readers(N); parks(net, N); relays(N); net.L = fanout(N, want); n = collections.Counter(a for y in net.L.values() for a in links(y) if net.L[a].op not in ("input_layer", "glue"))
     if n and max(n.values()) > FAN: raise LY.Unsupported(f"layer {max(n, key=n.get)}: {max(n.values())} readers, at most {FAN}")
     return net

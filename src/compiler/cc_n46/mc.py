@@ -83,12 +83,14 @@ def desc(net, nets, S, i, C, K, ne):
     ins = []; outs = []
     for a, k in I.items():
         x = n.L[a]; ctx = hasattr(x, "ctx"); e = dict(name=x.full if not ctx else f"{net.name}/{a}__to_{i}", stream=k, shape=shp(x, not ctx or x.raw), bytes=2 if x.bits.endswith("a16") else 1, host=not ctx)
-        if ctx: e["peers"] = [(j, S[j][1][a + "__mem"][0]) for j in range(i) if a + "__mem" in S[j][1]]
+        if getattr(x, "park", None): e["peers"] = [(0, O[x.park + "__mem"][0])]; e["rows"] = x.rows; e["name"] = f"{net.name}/{x.park}__parked"
+        elif ctx: e["peers"] = [(j, S[j][1][a + "__mem"][0]) for j in range(i) if a + "__mem" in S[j][1]]
         else: e.update(q(x, "output"))
         ins.append(e)
     for a, (k, host, conv) in O.items():
         y = n.L[a]; x = n.L[y.inp[0]]; raw = host or any(getattr(m.L.get(x.name), "raw", False) for m in nets[i + 1:]); e = dict(name=x.full if host else f"{net.name}/{x.name}", stream=k, shape=shp(x, raw), bytes=2 if x.bits.endswith("a16") else 1, host=host, conv=conv)
         if host: e.update(q(y, "input"), rank=net.outputs.index(a))
+        elif getattr(y, "park", None): e["peers"] = [(0, I[y.park])]; e["rows"] = y.rows
         else: e["peers"] = [(j, S[j][0][x.name]) for j in range(i + 1, len(nets)) if x.name in S[j][0]]
         outs.append(e)
     return dict(clusters=K, nets=ne, ins=ins, outs=outs, l4=getattr(C, "l4_portals", []))

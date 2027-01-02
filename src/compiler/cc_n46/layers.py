@@ -165,7 +165,7 @@ def ready(x, I, O, n, v, short=False):
     if mx3.mine(x):
         if any(b["p"] for b in I + O): raise KeyError("maxpool 3x3: full rows")
         t, L = mx3.ready(x, I, O); return steps(t) if short else (t, L)
-    if max2.mine(x) and not any(b["p"] for b in I + O): t, L = max2.ready(x, I, O); return steps(t) if short else (t, L)
+    if max2.mine(x) and not any(b["p"] for b in I + O): t, L = max2.ready(x, I, O); return steps(t) + late(x) if short else (t, L)
     if x.op == "activation" and x.bits == "a16_w16_a8" and not any(b["p"] for b in I + O): t, L = (dn16z if "zero_point_in" in x.P and num.i0(x.P["zero_point_in"]) else dn16).ready(x, I, O); return steps(t) if short else (t, L)
     if cat8.mine(x) and not any(b["p"] for b in I + O): t, L = cat8.ready(x, I, O); return steps(t) if short else (t, L)
     if cat16.mine(x) and not any(b["p"] for b in I + O): t, L = cat16.ready(x, I, O); return steps(t) if short else (t, L)
@@ -273,6 +273,9 @@ def steps(t):
     """clock cycles of a program for one frame: every word one cycle, loops written out (400 MHz / steps of the slowest layer = frames per second on the chip). The first field of a word is a code, not a time: 2 = wait for a free output row, 4 = for an input row; it costs nothing when the row is there (RULES 325)"""
     if any(x[0] == "l" and x[1] > w16.TOP for x in t): raise KeyError(f"a loop of more than {w16.TOP} turns")   # the counter has 14 bits (RULES 102)
     return sum(1 if x[0] == "r" else x[1] * steps(x[2]) for x in t)
+def late(x):
+    """steps a program waits inside without a word for it: 16-bit maxpool 2x2, every read while the result of the pair of strips before leaves takes two steps (measured 87,480 / 350,533, this law 87,014 / 349,626; 8 bit has none; RULES 331)"""
+    return x.ho * x.o * max(1, 4 * (up(x.wo, 4) - 1) + 1) if x.op == "maxpool" and x.k == 2 and x.bits == "a16_w16_a16" else 0
 def cost(x, I, O, n, v):
     """(cycles, None) or (None, reason)"""
     try: return ready(x, I, O, n, v, True), None

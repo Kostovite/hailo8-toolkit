@@ -43,15 +43,15 @@ def cedge(md, e, out, name, i, port):
     h, w, c = e["shape"]; q = md.edge_layers.add(); q.direction = int(out); L = q.layer_info; L.name = L.hn_output_layer_name = e["name"]; b = L.edge_layer_base; n = rowbytes(e); p = parts(e)
     b.height = b.padded_height = h; b.width = w; b.padded_width = w if WREG == "real" else -(-w // (8 // e["bytes"])) * (8 // e["bytes"]); b.features = b.padded_features = c; b.format = 1; b.sys_index = e["stream"]; b.core_bytes_per_buffer = n // p; b.core_buffers_per_frame = h * p; b.data_bytes = e["bytes"]
     z = b.buffer_indices.add(); z.cluster_index, z.index = port; b.max_shmifo_size = 65536; L.numeric_info.SetInParent(); L.original_names.append(e["name"])
-    s = q.context_switch_info; s.context_index = i; s.context_name = name(i); s.edge_connection_type = 1; s.connected_context_index = e["peers"][0][0]; s.connected_context_name = name(e["peers"][0][0]); s.connected_sys_index = e["peers"][0][1]; s.buffers = 4294967295; s.cache_id = -1
+    s = q.context_switch_info; s.context_index = i; s.context_name = name(i); s.edge_connection_type = 2 if e.get("rows") else 1; s.connected_context_index = e["peers"][0][0]; s.connected_context_name = name(e["peers"][0][0]); s.connected_sys_index = e["peers"][0][1]; s.buffers = e.get("rows") or 4294967295; s.cache_id = -1
     for j, k in e["peers"]: t = s.connected_contexts.add(); t.index = j; t.name = name(j); t.sys_index = k
 def turn(K):
     """order of the clusters of one context: the largest loading image first, its copy into the units takes longest (RULES 103.202)"""
     return sorted(K, key=lambda c: (-sum(map(len, K[c]["chunks"])), c)) if os.environ.get("LOADORD", "1") == "1" else sorted(K)
 def make(net, C, out):
     p = H.ProtoHEFHef(); p.header.hw_arch = 1; p.header.timestamp = 1000 * int(os.environ.get("SOURCE_DATE_EPOCH", "1766448000")); p.header.sdk_version = "3.33.1"; p.header.version = 5; many = len(C) > 1
-    for x in ("abbale", "padded_ddr_buffers", "sequencer") + (("is_multi_context",) if many else ()): setattr(p.included_features, x, True)
-    for lst, ids in ((p.extensions, (0, 3, 26, 12) + ((4,) if many else ()) + hefnew.per_channel([o for c in C for o in c["outs"]])), (p.optional_extensions, (8, 11))):
+    for x in ("abbale", "padded_ddr_buffers", "sequencer") + (("is_multi_context",) if many else ()) + (("ddr",) if any(e.get("rows") for X in C for e in X["ins"]) else ()): setattr(p.included_features, x, True)
+    for lst, ids in ((p.extensions, (0, 3, 26, 12) + ((4,) if many else ()) + ((2,) if any(e.get("rows") for X in C for e in X["ins"]) else ()) + hefnew.per_channel([o for c in C for o in c["outs"]])), (p.optional_extensions, (8, 11))):
         for t in ids: x = lst.add(); x.type_index = t; x.name = f"feature {t}"
     g = p.network_groups.add(); m = g.network_group_metadata; m.network_group_name = net; m.cfg_channels_count = 1; m.cfg_channels_config.add(); g.networks_names.append(net); name = lambda i: f"{net}_context_{i}"; blob = [b""]; uid = [100]
     def nid(): uid[0] += 1; return uid[0]
@@ -65,7 +65,7 @@ def make(net, C, out):
     def ccw(op, s, ch=0):   # the same bytes (context 0 is written twice) are stored once
         if s not in seen: seen[s] = len(blob[0]); blob[0] += s
         act(op, "write_data_ccw_ptr", offset=seen[s], size=len(s), **({"cfg_channel_index": 1} if ch else {}))
-    allow = lambda op, X: [act(op, "allow_input_dataflow", sys_index=e["stream"], **({} if e["host"] else dict(connection_type=1))) for e in X["ins"]]
+    allow = lambda op, X: [act(op, "allow_input_dataflow", sys_index=e["stream"], **({} if e["host"] else dict(connection_type=1))) for e in X["ins"] if not e.get("rows")]
     lcus = lambda X: [(c, l) for c in sorted(X["clusters"]) for l in X["clusters"][c]["lcu"]]
     def load(op, X, prelim, pre=None, D_pre=None):
         K = X["clusters"]

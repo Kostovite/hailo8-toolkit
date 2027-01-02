@@ -247,6 +247,23 @@ def search(net, log=lambda *a: None, step=1.05):
     except (Unsupported, KeyError, AssertionError, IndexError) as e: log("no second list:", str(e)[:100]); S2 = []
     finally: FREE16[0] = True
     seen = set(); return [z for z in sorted([*S, *S2], key=lambda z: (z[0], z[1])) if not ((k := json.dumps(z[3], sort_keys=True)) in seen or seen.add(k))]
+def relay(net, pre):
+    """{"A>K:relay": n, "A:join": 1}: skip connections whose short branch has to store more than one output unit reaches (22 blocks): 1.5 x the rows the long branch is behind (owncc.lag) (RULES 326)"""
+    import types, legal
+    try: n = legal.run(front.L_(**net.__dict__), {k: v for k, v in pre.items()}); q = types.SimpleNamespace(net=n); owncc.C.lag(q)
+    except (Unsupported, KeyError, AssertionError, IndexError, ValueError, AttributeError): return {}
+    o = {}
+    for e, d in q.extra.items():
+        if len(e) != 2: continue
+        k = e[0]; x = n.L[n.L[k].inp[e[1]]]; a = x.name
+        if "__" in a or a not in net.L or k.split("__")[0] not in net.L or x.op in ("input_layer", "glue"): continue
+        w = 4 if x.bits[-3:] == "a16" else 8; b = up(int(4 + 1.5 * d) * up(x.wo, w) * up(x.o, 8 // w) * (8 // w), 4096)
+        if b > 21 and (b > 84 or w == 4):   # too long for copies on the chip, or 16 bit: wait in the PC (RULES 332)
+            if x.o % w == 0 and up(x.wo, w) * 8 * x.o % 512 == 0: o[f"{a}>{k.split('__')[0]}:park"] = math.ceil(1.5 * d) + 4; o[a + ":join"] = 1
+            continue
+        if w == 4 or x.o % 8 or x.o < 16: continue
+        if 21 < b <= 84: o[f"{a}>{k.split('__')[0]}:relay"] = up(b, 21) - 1; o[a + ":join"] = 1   # a copy reads one normal buffer
+    return o
 def search_(net, log=lambda *a: None, step=1.05):
     """search1, then again with the slowest 16-bit 3x3 convs in window form ("k:win" = pieces along the width; the plain form works through one strip after the other, which more units do not help)"""
     R = {}; err = None; pre = {}; JOINX.clear(); BEST[0] = 1 << 60
@@ -280,6 +297,8 @@ def search_(net, log=lambda *a: None, step=1.05):
             if z_ and min(z_)[0] < 1 << 40: pre = {a_: v for a_, v in pre.items() if a_.split("__")[0] != k}; pre[k] = f"w{min(z_)[1]}"; log("second input in width pieces", k, min(z_)); no = no - {k}
         if no: legal.run(front.L_(**net.__dict__), {**pre, **{k: "unfuse" for k in no}}); pre.update({k: "unfuse" for k in no}); log("second input taken apart", sorted(no))
     except (Unsupported, KeyError, AssertionError, IndexError) as e: log("unfuse:", str(e)[:100])
+    RL = relay(net, pre) if os.environ.get("OWN_RELAY", "1") != "0" else {}   # long skip connections get copies on the way, with and without
+    if RL: log("relays", sorted(RL))
     def add(base):
         nonlocal err
         base = {**{k: v for k, v in pre.items() if k.split("__")[0] not in base or base[k.split("__")[0]] != "skip"}, **base}
@@ -320,11 +339,16 @@ def search_(net, log=lambda *a: None, step=1.05):
         H = {k + ":heads": n for k, x in net.L.items() if x.op == "esub" and isinstance(getattr(x, "g", 1), int) and getattr(x, "g", 1) % n == 0}
         if H: HL += [{**b, **H} for b in ([SK, {}] if SK else [{}])]
     if HL: old = min(R, default=(1 << 40,))[0]; addall(HL[::-1]); log("heads in parts", old, "->", min(R, default=(0,))[0])
+    if RL:   # judged by the slowest layer alone a plan without relays looks just as good, but its short branch runs empty (unet_m_8: 1,217,000 steps instead of 620,498): relays go into every plan when the net allows them
+        old = dict(R); R.clear(); BEST[0] = 1 << 60; pre.update(RL); H = {k: v for k, v in old[min(old)][3].items() if k.endswith(":heads")} if old else {}
+        for b in ([SK, {}] if SK else [{}]): add({**b, **H})
+        if not R: R.update(old); [pre.pop(k) for k in RL]; log("no plan with relays")
     if R and os.environ.get("OWN_HEAVYJOIN", "1") == "1":   # streams heavier than one port (a word in 2 steps) with several readers: with joining layers from the start. Glued plans look cheaper and then find no place (res_t_8, RULES 305)
+        HB = {k: v for k, v in R[min(R)][3].items() if k.endswith(":heads")}   # with the division of the softmax that made the best plan so far: without it every plan with joining layers looked slower than that one and was dropped (hyb_s_8, RULES 327)
         T0 = min(R)[0]; H_ = [k for k, x in net.L.items() if x.op == "conv" and x.bits == "a8_w8_a8" and 2 * x.ho * up(x.wo, 8) * up(x.o, 8) * 8 > T0 * 1.005]; rd_ = lambda k: [y for y in net.L.values() if k in y.inp]
         J1 = {k + ":join": 1 for k in H_ if len(rd_(k)) > 1}; J2 = {**J1, **{k + ":join": 1 for k in H_ if any(y.op == "conv" and y.s == 2 for y in rd_(k))}}   # pieces of a stride-2 reader lie across the pieces of its writer
         J3 = {k + ":join": 1 for k, x in net.L.items() if x.op == "conv" and x.bits == "a8_w8_a8" and any(y.op == "conv" for y in rd_(k))} if H_ else {}   # behind every cut layer, as in Hailo's own file of hyb_s_8 (RULES 319)
-        for J_ in [J1] * bool(J1) + [J2] * (J2 != J1) + [J3] * (J3 not in (J1, J2, {})): log("joining layers behind heavy streams", sorted(J_)); [add({**b, **J_}) for b in ([SK, {}] if SK else [{}])]
+        for J_ in [J1] * bool(J1) + [J2] * (J2 != J1) + [J3] * (J3 not in (J1, J2, {})): log("joining layers behind heavy streams", sorted(J_)); [add({**b, **h, **J_}) for h in ([HB] if HB else [{}]) for b in ([SK, {}] if SK else [{}])]
     CA = [k for k, x in net.L.items() if wcol.can(x)] if os.environ.get("OWN_WCOL") is None else []
     if CA:   # 16-bit windows calculated as one layer (wcol.py): all of them, and only those whose detour is slower at one unit per layer
         def low(b, k):
@@ -436,7 +460,8 @@ def fast(net, out, log=lambda *a: None, C=None):
             P.close()
             for z in A:
                 if os.path.exists(z[-1]): os.remove(z[-1])
-    if plain: top[0] = plain["bottleneck"][1]   # a working file is there from the first seconds on; only faster ones replace it (RULES 319)
+    if plain: b_ = plain["bottleneck"]; top[0] = b_[1] if isinstance(b_[1], int) else sum(z[1] for z in b_)   # several loads run one after the other
+    if plain: pass   # a working file is there from the first seconds on; only faster ones replace it (RULES 319)
     best, L = rounds(S, build, log=log)
     if best is None or "i" not in D: return dict(plain, search=ts, refused=L, t_all=round(time.time() - t, 1)) if plain else None
     try: climb(net, S[best][2], D, build, log)

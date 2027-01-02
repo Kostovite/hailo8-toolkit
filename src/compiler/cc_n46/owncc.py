@@ -200,7 +200,7 @@ class C:
         z = [s.net.L[a] for a in g.inp]; z = [up(y.wo, cols(g)) if g.axis == "w" else up(y.o, cols(g)) * cols(g) for y in z]; return [sum(z[:i]) for i in range(len(z))]
     def glay(s, a, var):
         """common layout of all pieces that are read together with a (a = piece or glued tensor), directly or over other tensors"""
-        J = s.comp[a]; P = list(dict.fromkeys(p for g in J for p in s.glue[g].inp)); x = s.glue[J[0]]; e = cols(x); W = up(x.wo, e); y = lambda p: s.net.L[p]; WC = max(chw(y(p)) for p in P) if x.axis == "c" else W; key = (J[0], tuple(var.get(p, (1, ("r1", 1, 0))) for p in P))
+        J = s.comp[a]; P = list(dict.fromkeys(p for g in J for p in s.glue[g].inp)); x = s.glue[J[0]]; e = cols(x); W = up(x.wo, e); y = lambda p: s.net.L[p]; WC = max(chw(y(p)) for p in P) if x.axis == "c" else W; X_ = max(getattr(s, "blk", {}).get(g, 0) for g in J); key = (J[0], tuple(var.get(p, (1, ("r1", 1, 0))) for p in P), X_)
         if key in s.lays: return s.lays[key]
         if x.axis == "w" and any(getattr(y(p), "ctx", False) and up(y(p).wo, e) > 1 for p in P): raise Unsupported(f"glued tensor {J[0]}: pieces along the width come over a context border")   # the stream brings strip after strip of one channel, the port writes runs of neighbouring words (its first step is 1 in 10,293 of 10,293 stock ports), but in this layout neighbours are channels: every value in a wrong place. Pieces of one strip and pieces by channels are exact
         C = max(LY.stride(y(p), False, *var.get(p, (1, ("r1", 1, 0)))) // (chw(y(p)) if x.axis == "c" else up(y(p).wo, e)) for p in P); need = 0
@@ -213,7 +213,9 @@ class C:
         L_ = max(wcol.lanes(y(p_)) for p_ in P)
         if L_: need = max(need, max((rows_min(y(k), False, W) for p_ in P for k, j in s.cons[p_]), default=2)) + L_; need = max(2 * L_, up(need, L_) * L_)   # pieces that write groups of rows
         if p > 4 and r > 1: raise Unsupported(f"glued tensor {J[0]}: {r} readers of {p} pieces, the output units do not reach {r} copies")   # 5 or more pieces: writers and readers in one cluster, glue.copies(5, 1) = 1
-        try: L = glue.layout(x.axis, [o for g in J for o in s.offs(s.glue[g]) if o], C if x.axis == "w" else WC, need, C, WC, lo)
+        try:
+            L = glue.layout(x.axis, [o for g in J for o in s.offs(s.glue[g]) if o], C if x.axis == "w" else WC, need, C, WC, lo)
+            for _ in range(X_): L = glue.layout(x.axis, [o for g in J for o in s.offs(s.glue[g]) if o], C if x.axis == "w" else WC, L["n"] + 1, C, WC, lo)   # deeper by whole steps of the layout (rowsim.tune, RULES 329)
         except glue.No as er: raise Unsupported(f"glued tensor {J[0]}: {er.args[0]}")
         if L_: L = dict(L, n=L["n"] // L_ * L_)
         for g in J:
@@ -238,6 +240,13 @@ class C:
                 if x.op in ("rmax", "rsum"): t[k] = m + st[a0]; st[k] = st[a0]; continue   # a row comes out when the whole row was read
                 if x.op == "gap": t[k] = m + x.h * st[a0]; st[k] = st[a0] * x.h; continue
                 a = x.inp[next(j for j, _ in I if T[j] == m)]; t[k] = m + (wcol.reach(x) - 1 - x.g["pt"] if wcol.mine(x) else x.k - 1 - max(x.k - x.s, 0) // 2 if x.op in ("conv", "dw", "maxpool", "avgpool", "kpool") else (x.m["kh"] - 1) * x.m["dh"] + 1 if x.op == "wwin" else x.m["k"] - 1 if x.op == "wmov" else -x.m["pt"] if x.op == "wpix" else getattr(x, "wait", 0)) * st[a] + (st[a] if x.op in ("maxpool", "avgpool") else 0); st[k] = st[a0] * x.h / x.ho
+        for k, x in s.net.L.items():   # relays share the delay of their skip connection: every ring of the chain holds the same part (RULES 326)
+            if getattr(x, "relay", (1,))[0]: continue
+            c = [x]
+            while len(c) < x.relay[1]: c.append(next(y for y in s.net.L.values() if getattr(y, "relay", None) and y.inp[0] == c[-1].name))
+            for (q, j) in [e for e in s.extra if len(e) == 2 and s.net.L[e[0]].inp[e[1]] == c[-1].name]:
+                m = math.ceil(s.extra[q, j] / (len(c) + 1)) + 1; s.extra[q, j] = s.extra[c[-1].name, q, j] = m
+                for y in c: s.extra[y.name, 0] = s.extra[y.inp[0], y.name, 0] = max(m, s.extra.get((y.name, 0), 0))
     # ---- buffers
     def deep(s, k, j, y, p, W, z): return 3 + (int(s.extra[k, j] * z) + (wcol.reach(y) if wcol.mine(y) else y.k if y.op in ("conv", "dw") else 1)) * (W if p else 1)
     def edge(s, a, k, j, mode, var, nsc_y=1):
@@ -854,12 +863,12 @@ class C:
         mode = s.modes(); t1 = t0; last = set(); tried_ = set()
         s.thru = set(s.wthru); tried = 0; s.wasown = os.environ.get('OWN_OWNBLK', '1') == '0'
         SK = [float(z) for z in os.environ.get("OWN_SKIP", "1.5,1").split(",")] if s.extra else [1.]   # depth of the short branch before a join: 1 = the delay by rows, too little at full speed (unet_s_16 on the chip: 164 FPS, with 1.5: 262 = the slowest layer)
-        for bud, far, s.skip, own in [(b, f, z, o) for f in (0, 1) for b in ([budget] if budget else (400, 340, 280, 230, 190, 150, 120, 90, 60, 30)) for z in SK for o in ((1, 0) if os.environ.get('OWN_OWNBLK', '1') != '0' else (0,))]:
+        for bud, far, s.skip, own in [(b, f, z, o) for f in (0, 1) for b in ([budget] if budget else (400, 340, 280, 230, 190, 150, 120, 90, 60, 30)) for z in SK for o in ((1, 2, 0) if os.environ.get('OWN_OWNBLK', '1') != '0' else (0,))]:   # own: 1 = blocks of their own for every cheap ring too, 2 = only where the slowest layers wait (a cluster may have no place for all of them: hard_se_global_8), 0 = none
             s.more = {}; s.apart = set(); s.blk = {}; s.thru = set(s.wthru); s.l4edges = {}; var = s.alloc(mode, bud)
             s.thru = s.wthru | s.over(mode, var) | {a for a, _, _ in s.l4edges}; near = set(s.thru)
             if far: s.thru = near | s.uneven(mode, var)
             if own:
-                access.room(s, mode, var)
+                access.room(s, mode, var, own == 1)
                 if os.environ.get('OWN_TUNE', '1') != '0': __import__('rowsim').tune(s, mode, var)
             elif not s.wasown: continue   # no ring needs it: the same question as before
             s.wasown = own and bool(s.more or s.apart or s.blk)

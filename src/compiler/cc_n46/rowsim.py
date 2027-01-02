@@ -1,44 +1,50 @@
 """rowsim.py: the net as a chain of workers, one job = one output row (from turbo/lab/map/pipesim.py). sim(..) -> (steps between two pictures, ...).  tune(s, mode, var): blocks to add to rings so that nobody waits (RULES 103.247)"""
 import heapq, collections, math
 import wcol, layers as LY
+adds = lambda x: x.op in ("gap", "rmax", "rsum") and x.ho == 1 < x.h   # pools and sums over the whole image: add row after row and give each row back at once; they never store the image (RULES 329)
 def sim(s, mode, var, NF=6, room={}):
     J = {}; IN = collections.defaultdict(list); OUT = collections.defaultdict(list); G = s.glue; W = {}
     for k, x in s.L.items():
         if x.op == "output_layer": continue
-        host = x.op == "input_layer"; L = 1 if host else wcol.lanes(x) or 1; n = max(1, x.ho // L)
+        host = x.op == "input_layer"; L = 1 if host else wcol.lanes(x) or 1; n = x.h if adds(x) else max(1, x.ho // L)   # adds: one job per row it READS, its result comes with the last one
         c = 2 * x.ho * -(-x.wo * x.o // 8) if host else LY.cost(x, *s.bufs(k, mode, var), *var[k])[0]
-        J[k] = dict(n=n, L=L, d=c / n, x=x, host=host)
+        J[k] = dict(n=n, L=L, d=c / n, d0=c / n, x=x, host=host)
+        if x.op == "bcast" and x.bits[:2] == "a8" and n > 1:   # unpacks all channels before the first row of every picture, then writes row after row: the ring behind it must last through that time (RULES 330)
+            e = 12 + x.c * (1 + -(-x.wo // 8))
+            if e * n < c: J[k].update(d=e, d0=c - e * (n - 1))
     for k, j in J.items():
         if j["host"]: continue
         x = j["x"]; B = s.bufs(k, mode, var)[0]
         for i, a in enumerate(x.inp):
             src = list(G[a].inp) if a in G else [a]
             kh = wcol.reach(x) if wcol.mine(x) else (x.k if x.op in ("conv", "dw", "maxpool", "avgpool", "kpool") else 1); st = x.s if x.op in ("conv", "dw", "maxpool", "avgpool", "kpool") else x.h / x.ho; g = getattr(x, "g", None) or {}
-            pt = g["pt"] if isinstance(g, dict) and "pt" in g else max(0, (kh - 1) // 2 if st == 1 else (kh - st) // 2 + (kh - int(st)) % 2 * 0); whole = x.op in ("gap", "rmax", "rsum")
+            pt = g["pt"] if isinstance(g, dict) and "pt" in g else max(0, (kh - 1) // 2 if st == 1 else (kh - st) // 2 + (kh - int(st)) % 2 * 0); whole = False
+            if adds(x): st = 1; pt = 0; kh = 1
             h = x.h; L = j["L"]; need = [h if whole else min(h, max(1, math.ceil(st * L * y - pt + kh))) for y in range(j["n"])]; free = [h if y == j["n"] - 1 else 0 if whole else max(0, min(h, math.floor(st * L * (y + 1) - pt))) for y in range(j["n"])]
             rows = B[i]["n"] + room.get((a, k), 0) - (x.op == "activation"); 
             for w in src: IN[k].append((w, need, free)); OUT[w].append((k, len(IN[k]) - 1, rows, h))
     done = {k: 0 for k in J}; busy = {k: 0. for k in J}; freed = collections.defaultdict(int); H = []; run = set(); wait = {k: collections.Counter() for k in J}; since = {}; fin = []; t = 0.
+    made = lambda w, q: q // J[w]["n"] * J[w]["x"].ho if adds(J[w]["x"]) else J[w]["L"] * q   # rows written after q jobs
     def why(k):
         j = J[k]; q = done[k]
         if q >= NF * j["n"]: return "END"
         f, y = divmod(q, j["n"])
         for w, need, free in IN[k]:
-            if J[w]["L"] * done[w] < f * J[w]["x"].ho + need[y]: return "IN " + w
+            if made(w, done[w]) < f * J[w]["x"].ho + need[y]: return "IN " + w
         for r, i, rows, h in OUT[k]:
-            if (q + 1) * j["L"] - freed[r, i] > max(rows, j["L"]): return "OUT " + r
+            if made(k, q + 1) - freed[r, i] > max(rows, j["L"]): return "OUT " + r
     def go(k):
         if k in run: return
         w = why(k)
         if w is None:
             if k in since: wait[k][since[k][1]] += t - since[k][0]; del since[k]
-            run.add(k); heapq.heappush(H, (t + J[k]["d"], k))
+            run.add(k); heapq.heappush(H, (t + J[k]["d" if done[k] % J[k]["n"] else "d0"], k))
         elif k in since and since[k][1] != w: wait[k][since[k][1]] += t - since[k][0]; since[k] = (t, w)
         elif k not in since: since[k] = (t, w)
     for k in J: go(k)
     last = [k for k in J if not OUT[k]] or list(J)[-1:]
     while H:
-        t, k = heapq.heappop(H); run.discard(k); j = J[k]; f, y = divmod(done[k], j["n"]); done[k] += 1; busy[k] += j["d"]
+        t, k = heapq.heappop(H); run.discard(k); j = J[k]; f, y = divmod(done[k], j["n"]); done[k] += 1; busy[k] += j["d" if y else "d0"]
         for i, (w, need, free) in enumerate(IN[k]): freed[k, i] = f * j["x"].h + free[y]
         if k == last[-1] and done[k] % j["n"] == 0: fin.append(t)
         for z in {k, *(w for w, *_ in IN[k]), *(r for r, *_ in OUT[k])}: go(z)
@@ -50,7 +56,24 @@ def tune(s, mode, var, most=6):
     f = lambda: sim(s, mode, var, 5)[0] or 1e18
     try: p = f()
     except (KeyError, ZeroDivisionError, ValueError): return
-    while p > T * 1.004 and len(s.blk) < most:
+    G = list({s.comp[g][0]: 0 for g in s.glue if g in s.comp} | {k: 0 for k, x in s.L.items() if x.op == "bcast"})   # tensors written in pieces: one layout for all that share pieces, its first name stands for them. All whose writers stand still go deeper together (equal blocks one behind the other hold the net back equally: one alone gains nothing), then those that do not matter go back (RULES 329)
+    p0 = p; b0 = dict(s.blk)
+    for turn in range(3):
+        if p <= T * 1.004 or not G: break
+        _, _, J, busy, wait, t = sim(s, mode, var, 5); full = {k for k, c in wait.items() if sum(v for w, v in c.items() if w.startswith("OUT")) > .001 * t}; old = dict(s.blk); up_ = []
+        for g in G:
+            if g in s.glue and not any(q in full for q in s.glue[g].inp) or g not in s.glue and not any(c["IN " + g] > .001 * t for c in wait.values()): continue
+            s.blk[g] = s.blk.get(g, 0) + 1
+            try: [s.ring(q, mode, var) for q in (s.glue[g].inp if g in s.glue else [g])]; up_.append(g)
+            except Exception: s.blk = {k: v for k, v in s.blk.items() if k != g} | ({g: old[g]} if g in old else {})   # beyond the reach of its writers
+        q = f() if up_ else 1e18
+        if q > p * .998 and turn < 2: continue   # the next block of the chain may hold the net back now: one more round before the verdict
+        if q > p0 * .998: s.blk = b0; break
+        p = q
+        for g in up_:
+            b = dict(s.blk); s.blk = {k: v - (k == g) for k, v in b.items() if v - (k == g)}
+            if f() > p * 1.002: s.blk = b
+    while p > T * 1.004 and len(s.blk) < most + len(G):
         best = None; _, _, J, busy, wait, t = sim(s, mode, var, 5); W = {w.split()[1] for c in wait.values() for w in c if " " in w} | {k for k, c in wait.items() if any(w.startswith("OUT") for w in c)}
         for a in [a for a in E if a in W or len(s.cons[a]) > 1 or any((k, j) in s.extra for k, j in s.cons[a])]:
             old = dict(s.blk); R0 = s.ring(a, mode, var); seen = [z["n"] for z in R0]

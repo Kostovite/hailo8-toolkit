@@ -46,6 +46,16 @@ Runs of one second count the filling of the pipeline as working time and read 0.
 
 Compare files with `hailortcli run FILE -m hw_only`. In the default streaming mode the host can be the limit: with 224 x 224 x 3 inputs the test machine feeds roughly 9,000 to 9,900 frames per second, and two files of very different speed look the same.
 
+## Long skip connections, pools and PC memory (rules 326 to 332)
+
+- **326 Relay.** One output unit reaches 22 memory blocks. A skip connection that has to wait longer gets exact copies in between (`want "A>K:relay": n`); each copy adds as many blocks. On unet_m_8: calculated 620,498 steps, chip 620,400 (329 -> 645 FPS, vendor 478).
+- **327 Softmax heads and joining layers together.** Plans with joining layers must keep the division of the softmax into heads; otherwise they look slower than they are and are dropped.
+- **328 Waiting for a reader.** A writer with time to spare and a ring of at least 2 blocks loses nothing to its readers. Only the slowest layer, or a ring in a single block, gets longer.
+- **329 Whole-image pools** add row by row and never store the image. Rings of joined tensors that are too short have to be deepened together; one alone gains nothing.
+- **330 Broadcast of a 1x1 map** unpacks all channels once per picture before its first row (about 2,500 steps for 192 channels). The ring behind it needs about 2 rows more.
+- **331 16-bit 2x2 max pooling** takes 4(n - 1) + 1 steps more per channel and output row (n = pairs of input strips).
+- **332 Waiting in PC memory.** A tensor can leave the chip and come back in the same load (`want "A>K:park": rows`): an output and an input stream joined by the runtime through a ring of that many rows. A row must be a multiple of 512 bytes. It costs twice the tensor on the PCIe link. The planner picks relays up to 84 blocks, and the PC for longer waits and for 16-bit tensors. First file checked byte for byte: hard_se_global_8.
+
 ## Results
 
 One chip, same network and same quantization, output bytes identical to those of the vendor's file (0 differ), `hw_only` mode. Small synthetic test networks, compiled automatically unless noted. The division into clusters is a search with time limits: res_t_8 came out as 11,417 in one automatic build and 10,269 in another. The repair loop, started from the slower build, reached 11,418.

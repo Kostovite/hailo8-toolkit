@@ -15,7 +15,7 @@ def acc(s, mode, var):
     import layers as LY
     P={}; R=[]; S={}
     for k in var:
-        x=s.L[k]; I,O=s.bufs(k,mode,var); t,L=LY.ready(x,I,O,*var[k]); P[k]=bits(t); S[k]=LY.steps(t)
+        x=s.L[k]; I,O=s.bufs(k,mode,var); t,L=LY.ready(x,I,O,*var[k]); P[k]=bits(t); S[k]=LY.steps(t)+LY.late(x)
     for a in var:
         for (k,j),b in zip(s.cons[a], s.ring(a,mode,var)):
             y=s.net.L[k]
@@ -46,16 +46,20 @@ def stall(s, mode, var, T=None):
     """{layer: own steps + 1/2 stores x chance that the block of a reader is busy}. LAW (RULES 103.246): a store that meets a fetch waits, and the program of the writer with it; a layer with time to spare takes that up, the slowest one gets longer.
     Rows in blocks of their own never meet (unet_s_8: 385,000 -> 365,400 steps, law 389,100; det_s_8 137,277, law 137,739; hard_shuffle_8 124,408, law 125,297)"""
     # A reader of 8 rows at a time (row lanes) stands a whole group of rows behind its writer: no waiting seen on the chip (invres_s_8 conv5: law 89,364, chip at most 76,757; rows aligned to blocks change nothing; RULES 308)
-    A, S = acc(s, mode, var); F = collections.defaultdict(list); w = {}; T = T or max(S.values(), default=1); R = {}
+    A, S = acc(s, mode, var); F = collections.defaultdict(list); w = {}; T = T or max(S.values(), default=1); R = {}; BK = {}
     for r in A:
         b = next((b for (q, j), b in zip(s.cons[r[3]], s.ring(r[3], mode, var)) if q == r[4]), None); w[r[3]] = r[1]
         if b and b["f"] != "row": F[r[3]].append((r[2], max(0, 1 - b["S"] / BLK) * (.1 if r[4] in s.net.L and wcol.lanes(s.net.L[r[4]]) else 1)))   # the reader follows one row behind: same block for all but one of the BLK / S rows in it
+    for r in A: BK[r[3]] = min(BK.get(r[3], 99), r[8])
     for a in S:
         t = S[a]
         for _ in range(4):
             p = 1
             for f, q in F.get(a, ()): z = min(.6, f / max(T, S[a])); p *= 1 - min(1, .87 * q * z / (1 - z))   # RULES 261: share of the time in one block (derived, chip .751 / .874 for 3/4 / 7/8) x queue z / (1 - z) x .87 (measured)
             t = S[a] + w.get(a, 0) * (1 - p)
+        # a writer with time to spare and a ring of two blocks or more: every meeting throws it back a little, until it stands in another block than its readers; there it is faster again. It settles between the two and costs the net nothing (RULES 328)
+        o = max((S[k] for k in S if k != a), default=0)
+        if BK.get(a, 1) > 1 and S[a] < o: t = max(S[a], min(t, o))
         R[a] = t + burst(s, mode, var, a, t, A) * (S[a] >= .9 * T)
     return R
 def burst(s, mode, var, a, T, A):
@@ -83,12 +87,12 @@ def inring(s, mode, var):
 def writes(s, a, mode, var):
     import layers as LY
     return all(LY.cost(s.L[k], *s.bufs(k, mode, var), *var[k])[1] is None for k in {a, *(k for k, _ in s.cons[a])} if k in var)
-def room(s, mode, var):
+def room(s, mode, var, cheap=True):
     """s.apart = writers whose rows get blocks of their own, s.more = {writer: rows more}, for the rings whose accesses take longer than the slowest layer; a copy for every reader must stay within the reach of the output unit (22 blocks)"""
     T = s.bottleneck[1]; s.more = {}; s.apart = set(); seen = set()
     late = {a for a, t in stall(s, mode, var).items() if t > T * 1.004}   # nearly the slowest layer and in the way of its readers
     for c, a, k, c2 in sorted(tight(s, mode, var), key=lambda z: -z[3]):
-        if APART and a not in seen and a not in late and c2 > T * APART and max(z["need"] for z in s.ring(a, mode, var)) * -(-s.ring(a, mode, var)[0]["S"] // BLK) * len(s.cons[a]) <= APCAP:   # two or four blocks: cheap, always (RULES 305)
+        if cheap and APART and a not in seen and a not in late and c2 > T * APART and max(z["need"] for z in s.ring(a, mode, var)) * -(-s.ring(a, mode, var)[0]["S"] // BLK) * len(s.cons[a]) <= APCAP:   # two or four blocks: cheap, always (RULES 305)
             s.apart.add(a); seen.add(a)
             if not writes(s, a, mode, var): s.apart.discard(a)
             continue
