@@ -33,6 +33,8 @@ Speed of a network = 400,000,000 / steps of its slowest part. A part is a layer 
 
 - **Several inputs from the PC:** every input gets a stream of its own (up to 16 streams, inputs and outputs together) and the file is written like one context of a net with several contexts. Checked on the chip, exact: two to five inputs, also of different sizes, 8 and 16 bit inside, sums, products, joins, a product of two input matrices, a GRU step and attention from three inputs. Limits: inputs need 4 dimensions and arrive as 8-bit values.
 
+- **The first field of a program word is a code, not a time (rule 325):** 2 = wait for a free output row, 4 = wait for an input row. When the row is there the word takes one step like any other. Counting it as 2 or 4 extra steps made conversions between 8 and 16 bit, depth-to-space and deconvolutions look 14 to 58 % slower than they are, and the planner spent units on them. Proof: a 16 to 8 bit conversion with this field set to 0, 1 and 2 takes 644,397 / 644,148 / 643,785 steps with exact results; words counted: 641,332. Six shapes now within 1.4 %, a deconvolution net 163,092 calculated, 163,103 measured.
+
 ## Refuted
 
 - A left-edge program for pieces of width 3, derived from wider ones: wrong in every column.

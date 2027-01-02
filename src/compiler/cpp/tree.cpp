@@ -24,7 +24,7 @@ Seq seq(std::vector<Node> v) {
 const Seq& nothing() { static const Seq e = seq({}); return e; }
 i64 steps(const Seq& s) {
     i64 n = 0;
-    for (auto& x : s->v) n += x.t == Node::LOOP ? i64(x.a) * steps(x.b) : 1 + i64(x.a);
+    for (auto& x : s->v) n += x.t == Node::LOOP ? i64(x.a) * steps(x.b) : 1;
     return n;
 }
 i64 rows(const Seq& s) {

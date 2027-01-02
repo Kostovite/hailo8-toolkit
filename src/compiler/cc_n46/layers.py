@@ -270,9 +270,9 @@ def _cost(K, e):
     if isinstance(MEMO[k], KeyError): raise KeyError(*MEMO[k].args)
     return MEMO[k]
 def steps(t):
-    """clock cycles of a program for one frame: every word one cycle + its wait field, loops written out (400 MHz / steps of the slowest layer = frames per second on the chip: 2153 against 2138 .. 2155 measured)"""
+    """clock cycles of a program for one frame: every word one cycle, loops written out (400 MHz / steps of the slowest layer = frames per second on the chip). The first field of a word is a code, not a time: 2 = wait for a free output row, 4 = for an input row; it costs nothing when the row is there (RULES 325)"""
     if any(x[0] == "l" and x[1] > w16.TOP for x in t): raise KeyError(f"a loop of more than {w16.TOP} turns")   # the counter has 14 bits (RULES 102)
-    return sum(1 + x[1] if x[0] == "r" else x[1] * steps(x[2]) for x in t)
+    return sum(1 if x[0] == "r" else x[1] * steps(x[2]) for x in t)
 def cost(x, I, O, n, v):
     """(cycles, None) or (None, reason)"""
     try: return ready(x, I, O, n, v, True), None

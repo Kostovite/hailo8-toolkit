@@ -27,7 +27,7 @@ inline void add(std::vector<Node>& o, const Seq& s) { o.insert(o.end(), s->v.beg
 struct SeqHash { size_t operator()(const Seq& s) const { return s->h; } };
 struct SeqEq { bool operator()(const Seq& a, const Seq& b) const { return same(a, b); } };
 
-i64 steps(const Seq& s);       // clock cycles of one frame: every word one cycle + its wait field, loops written out
+i64 steps(const Seq& s);       // clock cycles of one frame: every word one cycle, loops written out (its first field is a code: 2, 4 = wait for a row, not a time)
 i64 rows(const Seq& s);        // program rows without subroutines
 Seq strip(const Seq& s, std::vector<i64>* counts);   // tree without counts + the counts in reading order
 Seq runs(const std::vector<Seq>& l);                 // neighbours that are equal become one loop
