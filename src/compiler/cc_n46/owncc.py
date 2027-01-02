@@ -928,6 +928,9 @@ class C:
         if os.environ.get("OWN_OWNBLK", "1") != "0" and (w := access.worst(s, mode, var)) and w[0] > s.bottleneck[1]: s.log(f"memory block of {w[1]}, read by {w[2]}: {w[0]} accesses"); s.bottleneck = w[1] + " (memory block)", w[0]
         st_ = access.stall(s, mode, var)
         if (w := max(((v_, k) for k, v_ in st_.items()), default=(0, 0)))[0] > s.bottleneck[1]: s.bottleneck = w[1] + " (stores)", round(w[0])
+        if not s.mc:   # a result on its way to the PC: 1.0262 x words + 16.5 steps per row, measured on 8 shapes (RULES 318); the picture coming in reaches the full port
+            for a in {s.net.L[o].inp[0] for o in s.net.outputs}:
+                if a in s.L and not any(P["a"] == a and P.get("wide") for P in s.ports) and (w := round(wsteps(s.L[a]) * 1.0262 + 16.5 * s.L[a].ho)) > s.bottleneck[1]: s.bottleneck = a + " (to the PC)", w
         s.info = dict(layers=len(var), clusters=len(N), sc=sum(v[0] for v in var.values()), bottleneck=s.bottleneck, est_fps=round(400e6 / max(1, s.bottleneck[1])))
         if s.mc:
             if os.environ.get("OWN_STAY", "1") == "1": import resident; resident.note(s, K, N, E, PL, mode, var, cl0)
