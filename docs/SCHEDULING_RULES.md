@@ -67,10 +67,36 @@ These come from a simulation of the whole chip, one clock step at a time, that g
 - **338 Layer controllers are scarce** in deep 16-bit depthwise nets: 128 on the chip. Row lanes need about half as many as 64-channel pieces; the planner tries both.
 - **339 At most 12 strips** for one 16-bit layer. With 16, one cluster would need 9 input ports; it has 8.
 - **340 Ring behind a reader that takes rows in groups:** at least reach + stride x lanes rows.
-- **341, 349 Refused plans.** The planner goes on with slower plans when none of its list finds a place, and it also tries faster plans it had skipped. A refused plan says nothing about a faster one of another form. Not solved by this: a skipped plan of hard_gelu_16 gives 996 FPS when the cluster search goes on long enough, but the automatic build stops after 12 divisions, refuses it and stays at 715.
+- **341, 349 Refused plans.** The planner goes on with slower plans when none of its list finds a place, and it also tries faster plans it had skipped. A refused plan says nothing about a faster one of another form. Not solved by this: a skipped plan of hard_gelu_16 gives 996 FPS when the cluster search goes on long enough, but the automatic build stops after 12 divisions, refuses it and stays at 715. Since rule 350 the automatic build finds it.
 - **343 Two banks.** A 32 KB memory block serves two accesses per step, one to the even and one to the odd words. Reads go first and a writing controller waits as a whole. A reader with an even address step stays on one bank and can lock a writer out.
 - **344** Program bit 3.12 selects the second write generator, as 3.13 does for reading.
 - **347 How programs move addresses.** A carry reaches only the loop directly behind the one that turned over. Addresses count modulo 32 blocks. Bit 3.22 moves the address stream of one read generator, the one named by 3.13. A word that gives a row back and waits for the next one gives back first, then waits.
+
+## Why one file is fast and another is slow (rules 350 to 361)
+
+A file is as fast as its slowest layer. A layer is slow because of ONE demand that its units cannot share, and every way of cutting a layer divides only some of these demands:
+
+| Way to cut a layer | Multiplying | Reading the input | Writing the result | Weight memory |
+|---|---|---|---|---|
+| More units | divided | same | same | same |
+| By outputs | divided | **same** (every piece reads the whole input) | divided | divided once, no copies |
+| Along the width | divided | divided | divided | **one more copy of all weights per piece** |
+| By outputs and width | divided | divided | divided | one copy per width piece only |
+| Row lanes (depthwise) by channels | divided | divided | divided | divided; pieces of fewer than 8 channels are allowed (356) |
+
+So the right cut follows from what the layer waits for. More units do not help a layer that waits for its input; cutting by outputs does not either.
+
+- **356** When a layer has no form as fast as the target, no search can reach the target. First compare the fastest form of every layer with the target, then search.
+- **357** Layers with many inputs wait for reading. Cut them by outputs *and* width.
+- **361** Wide 16-bit layers run out of memory blocks: 256 -> 256 channels, 3x3: 200 blocks in five width pieces, 104 in two by three pieces, same units and same speed target.
+
+**Placing.** The plan with the fewest units is often the hardest to place:
+
+- **359** Pieces that the next layer reads directly must stand in its cluster. A joining layer behind a cut layer costs about one unit and makes the clusters nearly independent.
+- **360** Collect 16-bit pieces in threes. Five pieces behind one collector must all stand in its cluster, of three only one must.
+- **350** When good plans are refused, the thriftiest ones get every division into clusters (`OWN_DEEP`).
+
+The planner now searches over the joins: it starts with a joining layer behind every cut layer, keeps the plans that could be placed, and changes joins, speed target and division (`OWN_EVO` = number of generations, 0 = off). All forms are exact, so the output stays the same.
 
 **How well it predicts.** Files of this compiler: 9 of 9 within 0.1 % of the chip. Files of the vendor's compiler: more than 50 of 61 within 1 %. Not explained yet: bott_s_8 and largek_s_8 (the chip is 8 % slower than simulated), hard_dw7_8 and res_t_8 (about 2 %), hard_convT_8 (1.5 % the other way), and invres_s_16, where the decoding of the file itself is in doubt. So the model of the hardware is good, but not complete.
 
@@ -92,18 +118,19 @@ One chip, same network and same quantization, output bytes identical to those of
 | dense_m_8 | 932 | 1,010 |
 | dws_m_mix | 387 | 574 |
 | dense_m_16 | 121 | 134 |
+| largek_s_8 | 4,146 | 7,584 |
+| hard_gelu_16 | 925 | 996 |
+| plain_m_8 (speed target chosen by hand) | 2,544 | 2,797 |
+| plain_m_16 (speed target chosen by hand) | 455 | 499 |
+| res_s_16 | 307 | 395 |
+| unet_m_mix | 153 | 168 |
 
 Still slower than the vendor's file:
 
 | Network | Vendor's compiler, FPS | This compiler, FPS |
 |---|---|---|
-| plain_m_8 | 2,544 | 2,324 |
-| largek_s_8 | 4,146 | 3,838 |
-| res_s_16 | 307 | 261 |
-| det_s_8 | 3,635 | 2,980 |
+| det_s_8 | 3,596 | 2,980 |
 | det_m_8 | 314 | 207 |
-| plain_m_16 | 455 | 299 |
-| unet_m_mix | 153 | 91 |
-| hard_gelu_16 (automatic; 996 with a longer search started by hand) | 925 | 715 |
-
-In the nets looked at so far (plain_m_8, hard_gelu_16) the reason was not waiting at memory blocks: the slowest layers got fewer compute units than in the vendor's file.
+| largek_l_8 | 280 | 273 |
+| det_m_16 | 38.5 | 19.5 |
+| fpn_m_mix | 173 | 14.4 |

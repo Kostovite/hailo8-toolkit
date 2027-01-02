@@ -130,6 +130,7 @@ def lanes(nets, tries=None):
     p = {c: i for i, c in enumerate(best[1])}
     if best[0][0] > 0: raise ValueError(f"no free lane: every order of the clusters lacks {best[0][0]} or more")
     mv = lambda z: ("C", p[z[1]], z[2]) if z[0] == "C" else z; ioblk.route([(mv(a), [mv(z) for z in b]) for a, b in nets]); return p
+def chn(y, e): return y.o if wcol.lanes(y) else up(y.o, e) * e   # channels a piece takes up in a joined tensor: row lanes write single channels, all other programs groups of 8 (4)
 def chw(y): return y.wo if y.op == "mred" else up(y.wo, cols(y))   # words from one channel to the next; a 16-bit product stores 4 words per group of 4 values (RULES 264)
 BADMAX = int(os.environ.get("OWN_BADMAX", 12))   # refused groups kept for the next division
 WIDEIN = os.environ.get("OWN_WIDEIN", "1") != "0"   # the picture through two joined ports (RULES 278)
@@ -177,10 +178,12 @@ class C:
         """legal.run; a net whose glued form is refused is written with joining layers"""
         s.joined = False
         try: return legal.run(front.L_(**net.__dict__), s.want)
-        except Unsupported:
+        except Unsupported as e:
             if not legal.GLUE: raise
+            first = e
         legal.GLUE = False
         try: net = legal.run(front.L_(**net.__dict__), s.want); s.joined = True; return net
+        except Unsupported as e: raise Unsupported(f"{first} (without shared buffers: {e})")   # the first refusal is the reason; the second one alone sent the search for a fault to the wrong layer
         finally: legal.GLUE = True
     def pieces(s, P):
         """pieces per row of the stream that feeds port P (1 = whole rows)"""
@@ -197,7 +200,7 @@ class C:
         return [i for i in range(n) if O[i] < b and O[i + 1] > a]
     def offs(s, g):
         """first strip / channel of every piece of glued tensor g"""
-        z = [s.net.L[a] for a in g.inp]; z = [up(y.wo, cols(g)) if g.axis == "w" else up(y.o, cols(g)) * cols(g) for y in z]; return [sum(z[:i]) for i in range(len(z))]
+        z = [s.net.L[a] for a in g.inp]; z = [up(y.wo, cols(g)) if g.axis == "w" else chn(y, cols(g)) for y in z]; return [sum(z[:i]) for i in range(len(z))]
     def glay(s, a, var):
         """common layout of all pieces that are read together with a (a = piece or glued tensor), directly or over other tensors"""
         J = s.comp[a]; P = list(dict.fromkeys(p for g in J for p in s.glue[g].inp)); x = s.glue[J[0]]; e = cols(x); W = up(x.wo, e); y = lambda p: s.net.L[p]; WC = max(chw(y(p)) for p in P) if x.axis == "c" else W; X_ = max(getattr(s, "blk", {}).get(g, 0) for g in J); key = (J[0], tuple(var.get(p, (1, ("r1", 1, 0))) for p in P), X_)
@@ -223,7 +226,7 @@ class C:
                 if sum(s.blocks(s.glue[g].inp[i], L) for i in s.parts(k, j)) > 22: raise Unsupported(f"glued tensor {g}: more than 22 blocks")
         s.lays[key] = L; return L
     def blocks(s, p, L):
-        x = s.net.L[p]; e = cols(x); return up((up(x.wo, e) if L["axis"] == "w" else up(x.o, e) * e) * L["s"], BLK)
+        x = s.net.L[p]; e = cols(x); return up((up(x.wo, e) if L["axis"] == "w" else chn(x, e)) * L["s"], BLK)
     def lag(s):
         """image rows of the source needed before the first output row, and how many rows of delay every join edge has to store. Several sources (contexts): a source waits by itself, so only the differences between paths from the SAME source count"""
         s.extra = {}; s.skip = getattr(s, "skip", 1.)
@@ -608,7 +611,7 @@ class C:
                 if x.op == "mred": continue
                 z = [q["L"][0x8000 + 0x1000 * i][0] or 0 for i in range(len(x.inp))]
                 if len(z) > 1: q["x0"] = tuple(z[i] if i == j else v for i, v in enumerate(q.get("x0", (0, 0))))
-            if k in s.leaf: G = s.glay(k, var); q["L"][0xa000] = glue.remap(q["L"][0xa000], chw(x) if G["axis"] == "c" else up(x.wo, cols(x)), O[0]["S"], G, size=up(x.o, cols(x)) * cols(x) if G["axis"] == "c" else None)
+            if k in s.leaf: G = s.glay(k, var); q["L"][0xa000] = glue.remap(q["L"][0xa000], chw(x) if G["axis"] == "c" else up(x.wo, cols(x)), O[0]["S"], G, size=chn(x, cols(x)) if G["axis"] == "c" else None)
         for k in s.unit:
             x = s.L[k]; n = var[k][0]
             if x.op == "mmq" and n > 1 and (pad := up(x.h, n) * n - x.h) > 0:

@@ -12,7 +12,7 @@ def buf(S, n=8, host=False):
 SRC = {}   # id(list of layers) -> layers that write the shared buffer, for strips in groups (legal.groups)
 class Form:
     """w = value for want, p = list of pieces (layers), axis, opt[i] = [(steps, nsc)] per piece, extra layers (joins) if the readers need one buffer"""
-    def __init__(s, w, p, axis, opt): s.w, s.p, s.axis, s.opt = w, p, axis, opt; s.src = SRC.get(id(p), p); s.m = (sum("x0" in (getattr(y, "sd", None) or {}) for y in p) or sum("__s" in y.name for y in p) or sum(y.op == "gap" for y in p)) if s.src is not p else len(p); s.n = len(s.src); e = cols(p[0]); z = [up(y.wo, e) if axis == "w" else up(y.o, e) * e for y in s.src]; s.off = [sum(z[:i]) for i in range(len(z) + 1)]; s.best = max(o[-1][0] for o in opt)
+    def __init__(s, w, p, axis, opt): s.w, s.p, s.axis, s.opt = w, p, axis, opt; s.src = SRC.get(id(p), p); s.m = (sum("x0" in (getattr(y, "sd", None) or {}) for y in p) or sum("__s" in y.name for y in p) or sum(y.op == "gap" for y in p)) if s.src is not p else len(p); s.n = len(s.src); e = cols(p[0]); z = [up(y.wo, e) if axis == "w" else owncc.chn(y, e) for y in s.src]; s.off = [sum(z[:i]) for i in range(len(z) + 1)]; s.best = max(o[-1][0] for o in opt)
     def w3(s, T):
         """32 KB blocks of the 16-bit weights that do not fit into the subclusters, per piece"""
         r = []
@@ -25,6 +25,8 @@ def pieces(x, w):
     if w == 1: return [x], None
     if isinstance(w, str) and "+" in w:
         a, b = w.split("+")
+        if re.fullmatch(r"s\d+", a):   # outputs and width (RULES 357): the reader sees the joined pieces
+            q = legal.grid(x, int(a[1:]), b); g = q[-1]; M = {y.name: y for y in q}; p = [y for y in q if re.search(r"__s\d+__w\d+$", y.name)]; GL.update({y.name: y for y in q if y.op == "glue"}); SRC[id(p)] = [M[z] for z in g.inp]; KEEP.append(p); return p, "c"
         if a == "dense": return pieces(legal.dense(x, x.c), int(b) if b.isdigit() else b)
         if a[:3] == "cut" and b[0] == "w" and b[-1] == "j":   # 16-bit depthwise: groups of channels, each in strips with one shared buffer (RULES 268)
             p, e = [], []
@@ -63,7 +65,7 @@ class Table:
     def join(s, x, f):
         """(steps of the slowest layer, number of layers) of the layers that write the pieces of form f into one buffer"""
         if not hasattr(f, "j"):
-            try: z = [s.net.L, {y.name: y for y in f.p}]; M = {**z[0], **z[1]}; q = legal.unglue(legal.glued(x, f.src, f.axis), M); M.update({y.name: y for y in q}); old = s.net.L; s.net.L = M; q = [y for y in q if y.op != "glue"]; o = [s.opts(y) for y in q]; s.net.L = old; f.j = (max(a[-1][0] for a in o), len(q)) if all(o) else (1 << 40, 0)
+            try: z = [s.net.L, {y.name: y for y in (*f.p, *f.src)}]; M = {**z[0], **z[1]}; q = legal.unglue(legal.glued(x, f.src, f.axis), M); M.update({y.name: y for y in q}); old = s.net.L; s.net.L = M; q = [y for y in q if y.op != "glue"]; o = [s.opts(y) for y in q]; s.net.L = old; f.j = (max(a[-1][0] for a in o), len(q)) if all(o) else (1 << 40, 0)
             except (Unsupported, KeyError, AssertionError): f.j = 1 << 40, 0
         return f.j
     def forms(s, k):
@@ -72,11 +74,12 @@ class Table:
         if x.op == "conv": R += [f"w{p}" for p in w8] + s8 + ([f"w{p}j" for p in w8 if p <= 6 or x.bits == "a16_w16_a16" and p < 16] if x.bits == "a16_w16_a16" and x.k == 3 and legal.plain3(x) or x.bits == "a8_w8_a8" and (any(y.op == "concat" and k in y.inp for y in s.net.L.values()) or sum(k in y.inp for y in s.net.L.values()) >= 3) else []) + [f"c{p}j" for p in s8 if p <= (6 if x.bits == "a16_w16_a16" else 8) and (x.bits == "a16_w16_a16" or len(x.inp) == 1)]
         gx = legal.clone(x, g=None, geo0=x.geo1) if getattr(x, "geo1", None) else x   # a window with a learned program (5x5, 7x7): the gliding forms start from the layer before that choice
         if x.op == "conv" and GLIDE and wcol.canglide(gx) and (getattr(gx, "geo", None) or getattr(gx, "geo0", None)): R += [f"g{p}" for p in [1] + s8] + [f"gw{p}" for p in w8]   # calculated, window gliding over the strips (slide8.py)
-        if x.op == "conv" and CALCW and x.o <= 32 and wcol.cancalcw(x): R += [f"k{p}" for p in (2, 3, 4, 8) if p <= up(x.wo, 4 if x.bits == "a16_w16_a16" else 8)]   # few outputs = few units = waiting for the results to be written: pieces along the width (RULES 255)
+        if x.op == "conv" and CALCW and (x.o <= 32 or x.bits == "a8_w8_a16") and wcol.cancalcw(x): R += [f"k{p}" for p in (2, 3, 4, 8) if p <= up(x.wo, 4 if x.bits == "a16_w16_a16" else 8)]   # few outputs = few units = waiting for the results to be written: pieces along the width (RULES 255)
+        if x.op == "conv" and (x.bits == "a8_w8_a8" or x.bits == "a16_w16_a16" and x.k == 3 and legal.plain3(x)) and len(x.inp) == 1 and x.k > 1 and "__" not in k and os.environ.get("OWN_GRID", "1") != "0": R += [f"s{n}+{g}{p}j" for n in (2, 3, 4, 6, 8) if n <= O for p in (2, 3, 4) if p <= min(W, 6) and n * p <= 16 for g in (("w", "gw") if x.bits == "a8_w8_a8" else ("w",))]   # by outputs AND along the width (RULES 357)
         if getattr(x, "ex", None): R = [z for z in R if str(z)[0] == "g"]   # second input behind the centre of the window: only the gliding forms
         if DWG and getattr(x, "dw0", None) is not None and x.dw0.c == x.c == x.o and "__" not in k: R += [f"cut{p}+w{q}j" for p in s8 if x.c % (8 * p) == 0 and up(O, p) <= 4 for q in w8]
         if x.op == "dw":
-            R += [f"cut{p}" for p in s8] + ([f"lane{p}" for p in [1] + s8] if LANES and (wcol.canlane(x) or x.op == "dw" and k in WIDE) else [])
+            R += [f"cut{p}" for p in s8] + ([f"lane{p}" for p in [1] + s8 + [p for p in (4, 6, 8, 12, 16) if O < p <= 2 * O and x.c % p == 0 and x.bits == "a8_w8_a8"]] if LANES and (wcol.canlane(x) or x.op == "dw" and k in WIDE) else [])
             if x.k == 3 and x.bits == "a8_w8_a8": R += [f"w{p}" for p in w8] + ["dense"] * (x.c <= 128) + [f"dense+w{p}" for p in w8 if x.c <= 128] + [f"cut{p}+dense" for p in s8]
         elif x.op == "gap": R += [f"cut{p}" for p in s8 if p <= 8]
         elif x.op == "activation" and (x.o >= 16 or CALCW): R += [f"cut{p}" for p in s8 if p <= 8 and x.o % 8 == 0]; R += [f"k{p}" for p in (2, 3, 4, 8) if p <= up(x.wo, 8) and x.bits == "a16_w16_a8"] if CALCW else []   # change of precision: one controller works 2.25 steps per pixel (16 -> 8 bit), the channels do not depend on each other
@@ -296,6 +299,9 @@ def search_(net, log=lambda *a: None, step=1.05):
             tb = Table(net); free = {k for k, x in net.L.items() if x.op == "dw" and wcol.canlane(x) and (getattr(x, "geo", None) or FREE16[0] and x.bits == "a16_w16_a16" or any(z.split("__")[0] == k for z in pre)) and tb.forms(k)}
             FREE16[1] |= any(net.L[k].bits == "a16_w16_a16" for k in free)
             pre = {**{k: v for k, v in pre.items() if k.split("__")[0] not in free}, **{k: "whole" for k in free}}
+        try:   # a conv whose weights do not fit into one layer is cut by outputs before the planner sees it, so that it was never offered the faster cut by outputs AND width (largek_l_8 conv9: 1,697,448 / 947,656 steps, RULES 361)
+            t_ = Table(legal.run(front.L_(**net.__dict__), pre)); u_ = Table(net); pre.update({k: "whole" for k, x in net.L.items() if x.op == "conv" and x.k > 1 and x.bits == "a8_w8_a8" and len(x.inp) == 1 and k not in pre and k + "__s0" in t_.net.L and not any(f.w == 1 for f in u_.forms(k)) and min((f.best for f in u_.forms(k)), default=1 << 40) <= 1.1 * max(min((f.best for f in t_.forms(y)), default=1 << 40) for y in t_.net.L if y.startswith(k + "__s"))})
+        except (Unsupported, KeyError, AssertionError, IndexError) as e: log("large convs:", str(e)[:100])
         if pre: log("rewrites", pre)
     except (Unsupported, KeyError, AssertionError) as e: log("plain form:", str(e)[:100])
     finally: legal.NOGLUE.clear(); legal.NOGLUE.update(keep)
@@ -313,6 +319,8 @@ def search_(net, log=lambda *a: None, step=1.05):
         if no: legal.run(front.L_(**net.__dict__), {**pre, **{k: "unfuse" for k in no}}); pre.update({k: "unfuse" for k in no}); log("second input taken apart", sorted(no))
     except (Unsupported, KeyError, AssertionError, IndexError) as e: log("unfuse:", str(e)[:100])
     RL = relay(net, pre, min(R)[0] if R else 0) if os.environ.get("OWN_RELAY", "1") != "0" else {}   # long skip connections get copies on the way, with and without
+    PRE.clear(); PRE.update({**pre, **RL})
+    if HOOK[0] and mp.current_process().name == "MainProcess": h_, HOOK[0] = HOOK[0], None; BEST[0] = min(BEST[0], h_())
     if RL: log("relays", sorted(RL))
     def add(base):
         nonlocal err
@@ -400,10 +408,12 @@ def search_(net, log=lambda *a: None, step=1.05):
     return sorted(((*z[:3], {} if z[3] == pre else z[3]) for z in R.values()), key=lambda z: (z[0], z[1]))
 def _one(a):
     n, cy, sc, b, w, tmp = a; C, net = _G
+    deep_ = isinstance(b, tuple) and b[1] == 'deep'
+    if deep_: b = b[0]
     if isinstance(b, tuple): b, os.environ['OWN_SEED'] = b   # the same plan, divided into clusters from another start (climb)
     else: os.environ.pop('OWN_SEED', None)
     for _ in range(4):
-        try: c = C(net, want=w); c.tries = int(os.environ.get("OWN_LEARN", 12)); i = c.compile(tmp, budget=b, plan=False, strict=True); i["want_"] = w; return n, i, None   # a refused cluster names its smallest impossible group; the layers are divided again without it (RULES 103.245)
+        try: c = C(net, want=w); c.tries = 0 if deep_ else int(os.environ.get("OWN_LEARN", 12)); i = c.compile(tmp, budget=b, plan=False, strict=True); i["want_"] = w; return n, i, None   # a refused cluster names its smallest impossible group; the layers are divided again without it (RULES 103.245)
         except (Unsupported, KeyError, RuntimeError, AssertionError, ValueError) as e:
             more = {k + ":join": 1 for z in re.findall(r"piece (\S+) has \d+ readers \(at most 4\)", str(e)) for k in [z.split("__")[0]] if k in net.L and k + ":join" not in w}   # more readers than a memory block serves: a joining layer behind exactly this tensor, as stock has behind every cut layer (RULES 311)
             if "no division into clusters" in str(e): more = {k + ":join": 1 for k, x in net.L.items() if x.op in ("concat", "concatw") and k + ":join" not in w}   # pieces that are read together have to sit in one cluster: joining layers behind the other joined tensors separate them (unet_m_8, RULES 335)
@@ -464,6 +474,53 @@ def climb(net, budget, D, build, log=lambda *a: None):
         log("climb from", T, i["bottleneck"][0], [{k: a for k, a in v.items() if w.get(k) != a} for _, v in new]); g = build([(n + j, T, 0, b, v) for j, (b, v) in enumerate(new)]); n += len(new)
         for j, cy, e in g: log("climb", cy or e)
         if D["i"]["bottleneck"][1] > T * .997: break
+PRE = {}   # the exact rewrites search_ found necessary for this net: every plan needs them
+def bred(net, J, T, base):
+    """the thriftiest plan of at most T steps when exactly the layers J get a joining layer behind their pieces -> (steps, units, want), or None"""
+    keep = set(legal.NOGLUE)
+    try:
+        legal.NOGLUE.clear(); legal.NOGLUE.update(J); tab = Table(legal.run(front.L_(**net.__dict__), base)); lo = max(min((f.best for f in tab.forms(k)), default=1 << 40) for k, x in tab.net.L.items() if x.op not in ("input_layer", "output_layer", "glue"))
+        T = max(T, lo); err = None
+        for _ in range(24):
+            try: w, u = plan(tab, T); break
+            except (Unsupported, KeyError) as e: err = e; T *= 1.05
+        else: return None
+        w = {**base, **{k: f"skip+{v}" if base.get(k) == "skip" else v for k, v in lift(tab, w).items()}, **{k + ":join": 1 for k in J}}; return round(T), u[1], w
+    except (Unsupported, KeyError, AssertionError, IndexError, ValueError, AttributeError, TypeError): return None
+    finally: legal.NOGLUE.clear(); legal.NOGLUE.update(keep)
+def evolve(net, D, build, top, log=lambda *a: None):
+    """Pieces that are read together have to share a cluster: a plan without joining layers needs the fewest units, but hangs together so much that it finds no place (plain_m_8: 114 forbidden groups). With a joining layer behind every cut
+    layer (Hailo's way) the clusters are nearly independent. Which layers get one is a search of its own: generation 0 = all, at several speeds; then the best ones with a few joins removed or added, other targets, other divisions (RULES 359).
+    It comes before the list of plans: its first file takes seconds, and the list then holds only what can still be faster"""
+    import random; rnd = random.Random(1); A = [k for k, x in net.L.items() if x.op in ("conv", "dw")]; gens = int(os.environ.get("OWN_EVO", 10)); jobs = max(2, int(os.environ.get("OWN_JOBS", 4)))
+    if len(A) < 2 or not gens: return
+    wide16 = any(net.L[k].bits == "a16_w16_a16" for k in A); all_ = frozenset(A); base = {**PRE, **({"*:loose": 1} if wide16 else {})}; z0 = bred(net, all_, 0, base)
+    if not z0: log("evolve: no plan with joining layers"); return
+    T0 = z0[0]; log("evolve: fastest plan with a join behind every cut layer", z0[:2]); seen = set(); n = 5000; pop = []; idle = 0; no = []
+    for g in range(gens):
+        X = []; best = pop[0][0] if pop else None
+        for i in range(8 * jobs):
+            if len(X) == jobs: break
+            J = all_; sd = 1; b_ = base
+            if not pop: T = T0 * 1.1 ** (g * jobs + i)   # slower and slower until the first one finds a place
+            else:
+                lo_ = max(T0, .6 * best); T = rnd.uniform(lo_, .97 * best) if g % 2 else lo_ + (.97 * best - lo_) * rnd.choice((.5, .7, .85, 1)); sd = rnd.choice((1, 1, 2, 3, 4)); J = set(rnd.choice(pop[:3])[1])
+                J.symmetric_difference_update(rnd.sample(A, min(len(A), rnd.choice((0, 1, 1, 2, 3))))); J = frozenset(J)
+                if wide16 and rnd.random() < .2: b_ = dict(PRE)
+            if T >= min(top[0], best or 1 << 60) * .985 and (pop or top[0] < 1 << 59): continue
+            z = bred(net, J, T, b_)
+            if not z or z[0] >= top[0] * .985: continue
+            b = z[1] + (rnd.choice((8, 24, 48)) if pop else 8); key = json.dumps([z[2], b // 16, sd], sort_keys=True)
+            if key in seen: continue
+            seen.add(key); X.append((z, b if sd == 1 else (b, str(sd)), J))
+        if not X: break
+        old = top[0]; M = {n + j: x for j, x in enumerate(X)}; n += len(X)
+        for j, cy, e in build([(j, x[0][0], x[0][1], x[1], x[0][2]) for j, x in M.items()]):
+            z, _, J = M[j]; log("evolve", g, z[:2], f"{len(J)} joins", cy or e)
+            if cy: pop.append((cy, J)); pop.sort(key=lambda z: z[0])
+        idle = 0 if top[0] < old * .995 else idle + 1
+        if pop and idle >= 3: break
+HOOK = [None]   # called by search_ as soon as it knows the exact rewrites of the net
 def fast(net, out, log=lambda *a: None, C=None):
     """compiles the fastest plan that can be placed (four at a time, OWN_JOBS processes); None if no plan is faster than the plain form (or the net has layers the planner cannot judge)"""
     global _G
@@ -474,13 +531,7 @@ def fast(net, out, log=lambda *a: None, C=None):
         if late: raise RuntimeError("long waits, plans first")
         i0 = simple(); log("first file, plain form:", i0["bottleneck"]); plain = i0
     except (Unsupported, KeyError, AssertionError, AttributeError, TypeError, ValueError, IndexError, RuntimeError) as e: log("no plain form:", repr(e)[:120]); plain = None
-    try: S = search(net, log)
-    except (Unsupported, KeyError, AssertionError, AttributeError, TypeError, ValueError, IndexError) as e:
-        log("no plan:", repr(e)[:160])
-        if not late: return None
-        try: return simple()
-        except (Unsupported, KeyError, AssertionError, AttributeError, TypeError, ValueError, IndexError, RuntimeError) as e: log("no plain form:", repr(e)[:120]); return None
-    ts = round(time.time() - t, 1); _G = C, net; jobs = max(1, int(os.environ.get("OWN_JOBS", 4))); D = {}; top = [1 << 60]
+    _G = C, net; jobs = max(1, int(os.environ.get("OWN_JOBS", 4))); D = {}; top = [1 << 60]
     def build(A):
         A = [(*z, f"{out}.plan{z[0]}") for z in A]; import crew; P = crew.run(_one, A, min(jobs, len(A)))
         try:
@@ -494,9 +545,23 @@ def fast(net, out, log=lambda *a: None, C=None):
             for z in A:
                 if os.path.exists(z[-1]): os.remove(z[-1])
     if plain: b_ = plain["bottleneck"]; top[0] = b_[1] if isinstance(b_[1], int) else sum(z[1] for z in b_)   # several loads run one after the other
+    def first():
+        try: evolve(net, D, build, top, log)
+        except (Unsupported, KeyError, AssertionError, AttributeError, TypeError, ValueError, IndexError) as e: log("no evolution:", repr(e)[:160])
+        return top[0] if "i" in D else 1 << 60
+    HOOK[0] = first
+    try: S = search(net, log)
+    except (Unsupported, KeyError, AssertionError, AttributeError, TypeError, ValueError, IndexError) as e:
+        log("no plan:", repr(e)[:160])
+        if "i" in D: return dict(D["i"], search=round(time.time() - t, 1), refused=[], t_all=round(time.time() - t, 1))
+        if not late: return None
+        try: return simple()
+        except (Unsupported, KeyError, AssertionError, AttributeError, TypeError, ValueError, IndexError, RuntimeError) as e: log("no plain form:", repr(e)[:120]); return None
+    finally: HOOK[0] = None
+    ts = round(time.time() - t, 1)
     if plain: pass   # a working file is there from the first seconds on; only faster ones replace it (RULES 319)
-    best, L = rounds(S, build, log=log); more = 0
-    while best is None and S and more < 3:   # the list ends at twice the fastest plan; when none of it finds a place the next slower ones are still far faster than the plain form (det_m_8: refused up to 1,294,644 steps, plain form 9,978,854; RULES 341)
+    best, L = rounds(S, build, log=log, now=top[0] if "i" in D else 1 << 60); more = 0
+    while best is None and "i" not in D and S and more < 3:   # the list ends at twice the fastest plan; when none of it finds a place the next slower ones are still far faster than the plain form (det_m_8: refused up to 1,294,644 steps, plain form 9,978,854; RULES 341)
         more += 1; FLOOR[0] = max(z[0] for z in S) * 1.12
         if FLOOR[0] >= top[0] * .98: break
         log("nothing placed, slower plans from", round(FLOOR[0]))
@@ -504,6 +569,14 @@ def fast(net, out, log=lambda *a: None, C=None):
         except (Unsupported, KeyError, AssertionError, AttributeError, TypeError, ValueError, IndexError) as e: log("no slower plan:", repr(e)[:160]); break
         finally: FLOOR[0] = 0
         b_, l_ = rounds(S, build, log=log, now=top[0]); best = b_; L += l_
+    if best is not None and "i" in D and (n_ := int(os.environ.get("OWN_DEEP", 8))):   # the fastest plans were given up after 12 divisions into clusters; the thriftiest of them get every division (hard_gelu_16: 411,492 steps after the 10th to 12th refusal, 715 -> about 1,000 FPS; RULES 350)
+        P = [j for j, z in enumerate(S) if z[0] < top[0] * .97 and not any(y[1] <= z[1] and y[0] <= z[0] and (y[0], y[1]) != (z[0], z[1]) for y in S)]; P = [j for i, j in enumerate(P) if S[j][:2] not in [S[q][:2] for q in P[:i]]]
+        I = spread(P, n_)[::-1]   # the easiest first: each one that is placed rules the slower ones out
+        if I: log("every division for", [S[j][:2] for j in I])
+        for j, cy, e in build([(j, *S[j][:2], (S[j][2], "deep"), S[j][3]) for j in I]) if I else ():
+            log("deep placed" if cy else "deep", *S[j][:2], cy or e)
+            if cy and cy <= top[0]: best = j
+    if best is None and "i" in D and S: best = 0
     if late and "i" not in D:
         try: plain = simple()
         except (Unsupported, KeyError, AssertionError, AttributeError, TypeError, ValueError, IndexError, RuntimeError) as e: log("no plain form:", repr(e)[:120])

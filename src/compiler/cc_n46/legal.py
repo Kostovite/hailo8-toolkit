@@ -76,10 +76,10 @@ def splitcj(x, p):
     g = glued(clone(x, name=f"{x.name}__yy", full=f"{x.name}__yy"), q[:-1], "c"); c = mover(g, x.name)
     if not fits(c): raise LY.Unsupported(f"layer {x.name}: copy of {x.o} channels does not fit")
     return q[:-1] + [g, c]
-GRP = 4
+GRP = 4; LOOSE = [int(os.environ.get("OWN_LOOSE", 0))]   # 1 = 16-bit strips are collected in threes, also when five would fit one collector: five must all stand in its cluster, of three only one (RULES 360)
 def groups(x, q, one=False):
     """many pieces along the width: a reader takes at most 6 pieces of a shared buffer, so groups of 4 share one each, an exact copy layer reads a group (stock: concat_w layers of 4 inputs), the copies share the last one"""
-    out = []; cp = []; big = len(q) > GRP and x.c * x.k ** 2 * x.o * 2 > 16 * 0x8000; GR = 3 if big else GRP   # 5 pieces or more must stand in the cluster of their reader: no room when each has 16 blocks of weights; of 3 pieces only one must
+    out = []; cp = []; big = len(q) > GRP and (LOOSE[0] or x.c * x.k ** 2 * x.o * 2 > 16 * 0x8000); GR = 3 if big else GRP   # 5 pieces or more must stand in the cluster of their reader: no room when each has 16 blocks of weights; of 3 pieces only one must
     if one and len(q) <= GRP + 1 and not big: cp = list(q); q = []
     for j in range(0, len(q), GR):
         z = q[j:j + GR]; t = clone(x, name=f"{x.name}__y{j // GR}", full=f"{x.name}__y{j // GR}", wo=sum(y.wo for y in z)); g = glued(t, z, "w")
@@ -264,7 +264,7 @@ def cutdw(x, p, N):
     """depthwise (or pool) layer -> p layers over groups of channels"""
     O8 = -(-x.c // 8); q = [O8 // p + (i < O8 % p) for i in range(p)]; at = 0; out = []; pc = []
     if GLUE:   # every piece reads its channels straight out of the whole tensor
-        a = -(-O8 // p) * 8
+        a = -(-O8 // p) * 8 if p <= O8 else -(-x.c // p)   # row lanes work on one channel at a time: groups smaller than a word of 8 channels
         for i, c0 in enumerate(range(0, x.c, a)):
             c1 = min(x.c, c0 + a); P = part(x, c0, c1); out.append(clone(x, name=f"{x.name}__g{i}", c=c1 - c0, o=c1 - c0, cs=[c1 - c0] * len(x.inp), c0={j: c0 + (getattr(x, "c0", None) or {}).get(j, 0) for j in range(len(x.inp))}, P=P))
         return out + [glued(x, out, "c")] if len(out) > 1 else [clone(x)]
@@ -289,6 +289,15 @@ def cutglidew(x, p):
         v = min(a, n - v0); y = clone(x, name=f"{x.name}__w{i}", w=min(v * 8 * x.s, x.w - v0 * 8 * x.s), wo=min(v * 8, x.wo - v0 * 8), sd=dict(x0=max(v0 * x.s - 1, 0), v0=v0, WF=-(-x.w // 8), wF=x.w, woF=x.wo, sp=0 if v0 == 0 else 2 if v0 + a >= n else 1))
         out += kgeo.rewrite(clone(y, glide=1, calc=1, geo=ge, geo0=None), clone)
     return out + [glued(x, out, "w")]
+def grid(x, n, b):
+    """8-bit conv -> n pieces of its outputs, each cut along the width as well (b = "w2j" or "gw2j"), one joining layer per piece, then one shared buffer by channels: a piece that only has fewer outputs still reads the whole input (RULES 357)"""
+    if not GLUE or x.op != "conv" or not (x.bits == "a8_w8_a8" or x.bits == "a16_w16_a16" and b[0] == "w" and plain3(x)) or len(x.inp) != 1 or "__" in x.name: raise LY.Unsupported(f"layer {x.name}: no pieces by channels and width")
+    q = split(x, n); out = []
+    for y in q[:-1]: out += gridw(y, b)
+    return out + q[-1:]
+def gridw(y, b):
+    if b[0] == "w": return splitw(y, int(b[1:-1]), True)
+    p = cutglidew(y, int(b[2:-1])); J = joinw(p[-1], p[:-1]); [setattr(z, "real", 1) for z in J]; return p[:-1] + J
 def cutdn(x, p):
     """change of precision 16 -> 8 bit -> p pieces along the width; a unit writes one result per step, the pieces write side by side (RULES 255)"""
     from sdrow import strips
@@ -492,7 +501,7 @@ def direct(N):
         else: raise LY.Unsupported(f"layer {x.name}: the pieces of a 16-bit product and of the layer behind it differ")
 def run(net, want={}):
     """want = {layer name: number of pieces, or one of ways()} (asked for by the mapper)"""
-    NOGLUE.update(joins(want)); LEAF.clear(); LEAF.update({k[:-5]: int(v) for k, v in want.items() if k.endswith(":leaf")}); RELAY.clear(); RELAY.update({k[:-6]: int(v) for k, v in want.items() if k.endswith(":relay")}); PARK.clear(); PARK.update({k[:-5]: int(v) for k, v in want.items() if k.endswith(":park")}); want = {k: v for k, v in want.items() if not k.endswith((":join", ":leaf", ":relay", ":park"))}
+    NOGLUE.update(joins(want)); LOOSE[0] = int(want.get("*:loose", os.environ.get("OWN_LOOSE", 0))); LEAF.clear(); LEAF.update({k[:-5]: int(v) for k, v in want.items() if k.endswith(":leaf")}); RELAY.clear(); RELAY.update({k[:-6]: int(v) for k, v in want.items() if k.endswith(":relay")}); PARK.clear(); PARK.update({k[:-5]: int(v) for k, v in want.items() if k.endswith(":park")}); want = {k: v for k, v in want.items() if not k.endswith((":join", ":leaf", ":relay", ":park"))}
     want = {**want, **{k[:-3]: v for k, v in want.items() if k.endswith("__m") and re.fullmatch(r"cut\d+", str(v))}}   # product and the layer behind it: the same pieces (direct)
     T_ = collections.OrderedDict((x.name, clone(x)) for x in net.L.values()); mm.grid(T_)   # tokens stay on their map
     for k in [k for k, x in T_.items() if x.op == "space_to_depth"]:   # before anything is split: the channel order goes into the weights behind
@@ -515,8 +524,9 @@ def run(net, want={}):
         if x.op == "conv" and len(x.inp) == 2 and str(want.get(x.name, "")).startswith("skip"):
             w = want[x.name]; want = {**{a: b for a, b in want.items() if a != x.name}, **({x.name: w[5:]} if w[4:5] == "+" else {})}; todo.extendleft(reversed(skipjoin(x, N))); continue
         if getattr(x, "ex", None) and not getattr(x, "g", None) and not getattr(x, "glide", 0) and x.name not in want: N[x.name] = x; continue   # the planner has not chosen its form yet
-        if x.op == "dw" and want.get(x.name) in ("whole", "whole!"): N[x.name] = x; continue   # the planner has not chosen its form yet
+        if x.op in ("dw", "conv") and want.get(x.name) in ("whole", "whole!"): N[x.name] = x; continue   # the planner has not chosen its form yet
         if re.fullmatch(r"gw?\d+", os.environ.get("OWN_GLIDE", "")) and wcol.canglide(x) and x.name not in want and "__" not in x.name and (getattr(x, "geo", None) or getattr(x, "geo0", None)) and -(-x.wo // 8) >= int(os.environ["OWN_GLIDE"].strip("gw")): want = {**want, x.name: os.environ["OWN_GLIDE"]}   # tests
+        if x.op == "conv" and re.fullmatch(r"s\d+\+g?w\d+j", str(want.get(x.name, ""))) and ("+gw" in want[x.name] or not getattr(x, "geo", None)): a, b = want[x.name].split("+"); want = {z: v for z, v in want.items() if z != x.name}; todo.extendleft(reversed(grid(x, int(a[1:]), b))); continue   # the gliding window before the window is rewritten, plain strips after it
         if x.op == "conv" and re.fullmatch(r"gw?\d+", str(want.get(x.name, ""))): q = cutglidew(x, int(want[x.name][2:])) if want[x.name][1] == "w" else cutglide(x, int(want[x.name][1:])); want = {a: b for a, b in want.items() if a != x.name}; todo.extendleft(reversed(q)); continue
         if x.op == "dw" and re.fullmatch(r"k\d+", str(want.get(x.name, ""))) and x.k == 3 and x.bits != "a8_w8_a8" and len(x.inp) == 1: x = dense(x, x.c)   # the form was chosen for the conv this layer becomes further down (dws_t_mix: crash)
         if x.op == "conv" and re.fullmatch(r"k\d+", str(want.get(x.name, ""))) or x.op == "activation" and re.fullmatch(r"k\d+", str(want.get(x.name, ""))): q = (cutdn if x.op == "activation" else cutcalcw)(x, int(want[x.name][1:])); want = {a: b for a, b in want.items() if a != x.name}; todo.extendleft(reversed(q)); continue
@@ -546,6 +556,7 @@ def run(net, want={}):
             want = {a: b for a, b in want.items() if a != k}
             if x.op == "dw": todo.extendleft(reversed(cutlane(x, int(w[4:]), N))); continue
             w = 1
+        if isinstance(w, str) and re.fullmatch(r"s\d+\+g?w\d+j", w): want = {a: b for a, b in want.items() if a != k}; w = 1   # the join of a net that went through run before
         if isinstance(w, str) and "+" in w:   # two steps: "dense+w2", "cut4+dense", "unfuse+3"
             a, b = w.split("+"); b = int(b) if b.isdigit() else b
             if a == "dense": q = [dense(x, x.c)]; want = {**want, k: b}
