@@ -55,6 +55,8 @@ def splitw(x, p, one=False):
         if not s16 and p > 1 and ALIGN and x.name not in NOGLUE:   # every piece of a shared buffer starts on a 4 KB block: with an odd number of strips per piece EVERY strip fills a block of its own (7 strips: 7 blocks, 8 strips: 1; RULES 103.212). Up to a fifth wider pieces for that
             a = min((q for q in range(a, min(n - 1, a * 6 // 5) + 1)), key=lambda q: (q // (q & -q), q))
         V = [min(a, n - i) for i in range(0, n, a)]; p = len(V)
+        if x.name in NOGLUE and x.op == "conv" and x.k == 3 and x.s == 2 and max(V) == 3 and n >= 6 and not s16:   # RULES 305: an edge piece of 3 strips has only slow programs at stride 2 (50,171 steps, a middle piece 36,471): 2 strips at both edges. Joining layers take pieces of any width
+            m = n - 4; q = -(-m // 3); V = [2] + sorted((m // q + (i < m % q) for i in range(q)), reverse=True) + [2]; p = len(V)
     for i, v in enumerate(V): out.append(clone(x, name=f"{x.name}__w{i}", w=min(v * e * x.s, x.w - v0 * e * x.s), wo=min(v * e, x.wo - v0 * e), sd=dict(x0=max(v0 * x.s - (x.k > 1), 0), v0=v0, WF=-(-x.w // e), sp=0 if i == 0 else 2 if i == p - 1 else 1))); v0 += v
     if one and not s16:   # 8 bit: real joining layers along the width, so that a concat (or any other reader that wants one normal buffer) can follow a layer in width pieces
         if not (GLUE and x.op == "conv" and x.bits == "a8_w8_a8" and len(out) > 1): raise LY.Unsupported(f"layer {x.name}: no width pieces with a join")
@@ -238,12 +240,16 @@ def part(x, a, b):
     if x.op == "ew_add": K, B = np.asarray(P["kernel"]), np.asarray(P.get("bias", 0)); return dict(P, **({"kernel": K.reshape(2, -1)[:, a:b]} if K.size == 2 * x.o else {}), **({"bias": B.reshape(-1)[a:b]} if B.size > 1 else {}))
     if x.op not in ("dw", "avgpool", "activation") or "kernel" not in P: return P
     K, B = np.asarray(P["kernel"]), np.asarray(P.get("bias", 0)); return dict(P, **({"kernel": K.reshape(x.k, x.kw, x.c, -1)[:, :, a:b]} if K.size == x.k * x.kw * x.c else {}), **({"bias": B.reshape(-1)[a:b]} if B.size > 1 else {}))
-CHAN = ("d2s", "mpost", "mred", "esub") if os.environ.get("OWN_CHANCUT", "1") != "0" else ()   # every output channel is calculated alone (RULES 264)
+CHAN = ("d2s", "s2d", "mpost", "mred", "esub") if os.environ.get("OWN_CHANCUT", "1") != "0" else ()   # every output channel is calculated alone (RULES 264)
 def chancut(x):
     """may the layer be cut by channels: all inputs have the channels of the output (d2s: 4 per output) or one channel for all"""
     r = 4 if x.op == "d2s" else 1; g = getattr(x, "g", None)
+    if x.op == "s2d": return "s2d" in CHAN and x.c > 8 and x.c % 8 == 0 and x.cs == [x.c] and x.o == 4 * x.c   # 4 outputs per input (RULES 307)
     return x.op in CHAN and x.o > 8 and x.o % 8 == 0 and all(c in (r * x.o, 1) for c in x.cs) and any(c == r * x.o for c in x.cs) and (x.op in ("d2s", "mpost") or g in (None, 1))
 def cutchan(x, p):
+    if x.op == "s2d":
+        a = -(-(x.c // 8) // p) * 8; b = (getattr(x, "c0", None) or {}).get(0, 0); out = [clone(x, name=f"{x.name}__g{i}", c=min(x.c, c + a) - c, o=4 * (min(x.c, c + a) - c), cs=[min(x.c, c + a) - c], c0={0: b + c}) for i, c in enumerate(range(0, x.c, a))]
+        return out + [glued(x, out, "c")] if len(out) > 1 else [clone(x)]
     r = 4 if x.op == "d2s" else 1; a = -(-(x.o // 8) // p) * 8; out = []; old = getattr(x, "c0", None) or {}
     for i, c in enumerate(range(0, x.o, a)):
         e = min(x.o, c + a); cs = [r * (e - c) if z == r * x.o else z for z in x.cs]; kw = {"rp": (e - c) // cs[0]} if x.op == "mred" else {}
@@ -307,6 +313,7 @@ def cutlane(x, p, N):
         if ge is None:
             ph = max((y.ho - 1) * y.s + y.k - y.h, 0); pw = max((y.wo - 1) * y.sw + y.kw - y.w, 0)
             pads = (ph - ph // 2, ph // 2, pw - pw // 2, pw // 2) if y.pad == "SAME" else (ph // 2, ph - ph // 2, pw // 2, pw - pw // 2) if str(y.pad).startswith("SAME") else (0, 0, 0, 0)
+            if (ph or pw) and not any(pads): raise LY.Unsupported(f"layer {x.name}: a window that needs padding, but none is given")
             ge = (pads, (1, 1))
         q += kgeo.rewrite(clone(y, lane=1, calc=1, geo=ge, geo0=None), clone)
     return q
@@ -363,7 +370,9 @@ def copydw(x, name):
     P = {"kernel": K, "bias": np.zeros(x.o, int), "output_stage/mult_shift": one(1), "zero_point_in": one(0), "padding_const_value": one(0), "bias_feed_repeat": one(1), pw + "x_points": np.array([-32767, 32767]), pw + "slopes_m": np.array([512] * 3), pw + "slopes_e": np.array([4] * 3), pw + "offsets": np.zeros(3, int)}
     return clone(select(x, name, range(1)), op="dw", k=3, kw=3, c=x.o, o=x.o, cs=[x.o], P=P, groups=x.o, pad="SAME")
 FAN = int(os.environ.get("FAN", 4))   # most outputs of one layer seen in stock files; 5 gave wrong data on the chip
+TREE = os.environ.get("OWN_TREE", "1") == "1"
 TWIN = False   # big.py: joins and adds with too many readers are computed twice (few steps) before a copy layer (channels x channels weights) is tried
+LEAF = {}   # layer -> most readers of one copy (owncc.refine; RULES 305)
 def fanout(N, want={}):
     """layer with more than FAN consumers: the later ones read a copy"""
     read = None   # readers per tensor; counted again only after a change
@@ -371,8 +380,19 @@ def fanout(N, want={}):
         x = N[k]; j = 0
         if x.op in ("input_layer", "output_layer", "glue"): continue
         if read is None: read = collections.Counter(a for y in N.values() for a in links(y))
-        if read[x.name] <= FAN: continue
+        lf = LEAF.get(k, FAN)
+        if read[x.name] <= lf: continue
         use = [(y, i) for y in N.values() for i, a in enumerate(links(y)) if a == x.name]; read = None
+        if TREE and FAN == 4 and wide(x) == "a8_w8_a8" and x.o % 8 == 0 and x.o >= 16 and not any(q.startswith(k + "__f") for q in want) and len(use) <= 64:
+            # a tree of copies (RULES 305): buffers in front of copies have copies as their only readers. A copy needs 2 rows, so each row gets a memory block of its own and writer and reader never meet. In a chain (below) every link waits stores + fetches
+            n = -(-len(use) // lf); leaf = [halves(x, f"{k}__f{i}") for i in range(n)]; top = leaf; new = list(leaf)
+            for i, (y, q) in enumerate(use): c = leaf[i * n // len(use)]; y.inp = [c.name if t == q else v for t, v in enumerate(y.inp)]
+            j = n
+            while len(top) > FAN:
+                m = -(-len(top) // FAN); up_ = [halves(x, f"{k}__f{j + i}") for i in range(m)]; j += m
+                for i, c in enumerate(top): p = up_[i * m // len(top)]; c.inp = [p.name] * 2
+                top = up_; new = up_ + new
+            L = list(N.items()); at = 1 + [a for a, _ in L].index(x.name); L[at:at] = [(c.name, c) for c in new]; N.clear(); N.update(L); continue
         while len(use) > FAN:
             if TWIN and x.op in ("concat", "concatw", "ew_add") and all(N[a].op == "input_layer" or sum(a in y.inp for y in N.values()) < FAN for a in x.inp):
                 s_ = clone(x, name=f"{k}__f{j}", full=f"{k}__f{j}"); j += 1; use = use[FAN:]
@@ -443,7 +463,7 @@ def direct(N):
         else: raise LY.Unsupported(f"layer {x.name}: the pieces of a 16-bit product and of the layer behind it differ")
 def run(net, want={}):
     """want = {layer name: number of pieces, or one of ways()} (asked for by the mapper)"""
-    NOGLUE.update(joins(want)); want = {k: v for k, v in want.items() if not k.endswith(":join")}
+    NOGLUE.update(joins(want)); LEAF.clear(); LEAF.update({k[:-5]: int(v) for k, v in want.items() if k.endswith(":leaf")}); want = {k: v for k, v in want.items() if not k.endswith((":join", ":leaf"))}
     want = {**want, **{k[:-3]: v for k, v in want.items() if k.endswith("__m") and re.fullmatch(r"cut\d+", str(v))}}   # product and the layer behind it: the same pieces (direct)
     T_ = collections.OrderedDict((x.name, clone(x)) for x in net.L.values()); mm.grid(T_)   # tokens stay on their map
     for k in [k for k, x in T_.items() if x.op == "space_to_depth"]:   # before anything is split: the channel order goes into the weights behind
@@ -460,6 +480,9 @@ def run(net, want={}):
         if x.op == "concat" and len(x.inp) > 2: todo.extendleft(reversed((chainr if want.get(x.name) == "right" and not any(c % 8 for c in x.cs[:-1]) else chain)(x))); continue   # before any wish: the last join of the chain keeps the name
         if x.op == "deconv": todo.extendleft(reversed(kgeo.deconv(x, clone))); continue
         x = reach(x) or x
+        if x.op == "avgpool" and isinstance(want.get(x.name), str) and want[x.name] != "native" and x.inp:   # the planner judges the depthwise form, its wish is for that form: rewritten first ("lane" was dropped in silence, "dense" made a conv 2x2 that no writer knows: 359,726 instead of 72,000 steps; RULES 306)
+            if x.k == x.s == 2 and x.h % 2 == 0 and x.w % 2 == 0: x = clone(pool2(x), pad="SAME")   # the zero row and column stand in front; without this the lanes padded nothing: wrong data
+            elif x.bits == "a8_w8_a8" and x.k in (3, 5, 7) and x.s in (1, 2) and str(x.pad).startswith("SAME"): x = poolk(x)[0]
         if x.op == "conv" and len(x.inp) == 2 and str(want.get(x.name, "")).startswith("skip"):
             w = want[x.name]; want = {**{a: b for a, b in want.items() if a != x.name}, **({x.name: w[5:]} if w[4:5] == "+" else {})}; todo.extendleft(reversed(skipjoin(x, N))); continue
         if getattr(x, "ex", None) and not getattr(x, "g", None) and not getattr(x, "glide", 0) and x.name not in want: N[x.name] = x; continue   # the planner has not chosen its form yet

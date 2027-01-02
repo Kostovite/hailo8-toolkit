@@ -26,7 +26,10 @@ def acc(s, mode, var):
             R.append((st+f,st,int(f),a,k,'rows',b['n'],'blocks',b.get('q',b['b']),'S',b['S'],'steps',S[a],S[k],'pieces',parts))
     return sorted(R,key=lambda r:-r[0]),S
 
+import wcol
 BLK = 4096
+APCAP = int(__import__("os").environ.get("OWN_APCAP", "4"))
+APART = float(__import__("os").environ.get("OWN_APART", ".5"))
 def tight(s, mode, var):
     """rings with packed rows: [(accesses per frame, writer, reader)], largest first. LAW (RULES 103.240): one 32 KB block serves one access per step. A ring runs full (writer faster) or empty (reader faster), so the two always stand in
     neighbouring rows, packed rows share a block, and a frame lasts stores + fetches, whatever the size of the ring (2 .. 13 blocks measured: the same). A block for each row takes the limit away (1x1, 80 channels: 1,569 -> 2,041 pictures/s with the same 2 blocks)"""
@@ -42,10 +45,11 @@ def tight(s, mode, var):
 def stall(s, mode, var, T=None):
     """{layer: own steps + 1/2 stores x chance that the block of a reader is busy}. LAW (RULES 103.246): a store that meets a fetch waits, and the program of the writer with it; a layer with time to spare takes that up, the slowest one gets longer.
     Rows in blocks of their own never meet (unet_s_8: 385,000 -> 365,400 steps, law 389,100; det_s_8 137,277, law 137,739; hard_shuffle_8 124,408, law 125,297)"""
+    # A reader of 8 rows at a time (row lanes) stands a whole group of rows behind its writer: no waiting seen on the chip (invres_s_8 conv5: law 89,364, chip at most 76,757; rows aligned to blocks change nothing; RULES 308)
     A, S = acc(s, mode, var); F = collections.defaultdict(list); w = {}; T = T or max(S.values(), default=1); R = {}
     for r in A:
         b = next((b for (q, j), b in zip(s.cons[r[3]], s.ring(r[3], mode, var)) if q == r[4]), None); w[r[3]] = r[1]
-        if b and b["f"] != "row": F[r[3]].append((r[2], max(0, 1 - b["S"] / BLK)))   # the reader follows one row behind: same block for all but one of the BLK / S rows in it
+        if b and b["f"] != "row": F[r[3]].append((r[2], max(0, 1 - b["S"] / BLK) * (.1 if r[4] in s.net.L and wcol.lanes(s.net.L[r[4]]) else 1)))   # the reader follows one row behind: same block for all but one of the BLK / S rows in it
     for a in S:
         t = S[a]
         for _ in range(4):
@@ -62,6 +66,10 @@ def room(s, mode, var):
     T = s.bottleneck[1]; s.more = {}; s.apart = set(); seen = set()
     late = {a for a, t in stall(s, mode, var).items() if t > T * 1.004}   # nearly the slowest layer and in the way of its readers
     for c, a, k, c2 in sorted(tight(s, mode, var), key=lambda z: -z[3]):
+        if APART and a not in seen and a not in late and c2 > T * APART and max(z["need"] for z in s.ring(a, mode, var)) * -(-s.ring(a, mode, var)[0]["S"] // BLK) * len(s.cons[a]) <= APCAP:   # two or four blocks: cheap, always (RULES 305)
+            s.apart.add(a); seen.add(a)
+            if not writes(s, a, mode, var): s.apart.discard(a)
+            continue
         if c2 <= T and a not in late or a in seen: continue
         seen.add(a); b = s.ring(a, mode, var)[0]; S = b["S"]; r = len(s.cons[a]); up = lambda x: -(-x // BLK)
         need = max(z["need"] for z in s.ring(a, mode, var))

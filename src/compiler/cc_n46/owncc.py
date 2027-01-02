@@ -134,6 +134,11 @@ def chw(y): return y.wo if y.op == "mred" else up(y.wo, cols(y))   # words from 
 WIDEIN = os.environ.get("OWN_WIDEIN", "1") != "0"   # the picture through two joined ports (RULES 278)
 def wsteps(y): return 2 * y.ho * chw(y) * y.o * (2 if y.bits.endswith("a16") and cols(y) == 8 else 1)   # steps of the wire between two clusters
 def rtab(x, j): return 0xd000 if x.op == "mred" and j == 1 else 0x8000 + 0x1000 * j   # read table of input j: the second factor of a 16-bit product comes through the weight port
+REFINE = os.environ.get("OWN_REFINE", "1") == "1"
+PAIRS = int(os.environ.get("OWN_PAIRS", 12))
+PAIR = os.environ.get("OWN_PAIR", "1") == "1"
+SLACK = float(os.environ.get("OWN_SLACK", "0"))
+class Leaf(Exception): """streams heavier than a port with many readers: copies with 2 or 3 readers each first (RULES 305)"""
 class C:
     def __init__(s, net, log=None, want=None):
         s.net0 = net; s.net00 = getattr(s, 'net00', net); s.want = dict(want or {}); s.asked = getattr(s, 'asked', bool(s.want)); net = s.legal2(net); s.net = net; s.L = collections.OrderedDict((k, x) for k, x in net.L.items() if x.op not in ("output_layer", "glue")); s.log = log or (lambda *a: None); s.why = list(net.why); s.cons = collections.defaultdict(list)
@@ -430,6 +435,11 @@ class C:
             used = sum(opt[k][i][1] for k, i in cur.items()); w = max(cur, key=lambda k: opt[k][cur[k]][0]); s.bottleneck = w, opt[w][cur[w]][0]
             if cur[w] + 1 >= len(opt[w]) or used - opt[w][cur[w]][1] + opt[w][cur[w] + 1][1] > budget: break
             cur[w] += 1
+        if SLACK:   # a layer that waits for a memory block loses nothing while it has time to spare (RULES 305): the others stay clearly below the slowest one
+            T = s.bottleneck[1]
+            for w in sorted(cur, key=lambda k: -opt[k][cur[k]][0]):
+                i = cur[w]
+                if opt[w][i][0] > SLACK * T and i + 1 < len(opt[w]) and used - opt[w][i][1] + opt[w][i + 1][1] <= budget: used += opt[w][i + 1][1] - opt[w][i][1]; cur[w] += 1
         return {k: opt[k][i][1:] for k, i in cur.items()}
     # ---- graph
     def graph(s, mode, var, cl):
@@ -533,7 +543,7 @@ class C:
                 q = json.dumps(dict(clusters={c: Q[c]}, seconds=seconds, workers=workers, seed=sd)); h = hashlib.blake2b(json.dumps([Q[c], seconds, workers, sd]).encode(), digest_size=16).hexdigest(); t = KEPT.get(h)
                 if t: return tuple(json.loads(t))
                 if os.environ.get("OWN_CPP_PLACER", "1") != "0" and "costw" not in Q[c] and os.path.exists(H8PLACER):
-                    p = live[c] = subprocess.Popen([H8PLACER, HERE + "/wiring_hailo8.json", "--budget-ms", "1500", "--threads", "4"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True); o, _ = p.communicate(q)
+                    p = live[c] = subprocess.Popen([H8PLACER, HERE + "/wiring_hailo8.json", "--budget-ms", os.environ.get("OWN_PMS", "2500"), "--threads", "4"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True); o, _ = p.communicate(q)
                     if not p.returncode and o.strip():
                         r = json.loads(o)[str(c)]
                         if r[0] is not None:
@@ -703,18 +713,48 @@ class C:
         if len(K) > 8 * cap["L"] or sum(var[k][0] for k in K) > 8 * cap["SC"]: return None
         # a port between two clusters moves one word of 8 bytes in 2 steps (chip: 256x256x128 crossing 189.9 FPS, 190.7 calculated): a tensor of more than T / 2 words is a hidden slowest layer when it crosses
         T_ = s.bottleneck[1] if hasattr(s, "bottleneck") else 0; heavy = {} if os.environ.get("OWN_LINK", "1") == "0" else {a: 2 * w for a, x in s.L.items() if x.op != "input_layer" and a not in s.thru and (w := x.ho * chw(x) * x.o) * 2 > T_ * 1.005 and any(k is not None for k in cons[a])}
-        def exact(hv=()):   # any assignment (parter.py), not only cuts of the layer order
-            Q = dict(quick=QUICK, **({"seconds": 3} if QUICK else {}), K=K, sc={k: var[k][0] for k in K}, extra=ex, blk=blk, cons=cons, host=list(host), cap=cap, groups=[[k, [s.net.L[a].inp[i] for i in s.parts(k, j)]] for k in K for j, a in enumerate(s.L[k].inp) if a in s.glue], near=s.near(var), thru=thru, heavy=sorted(hv), bad=[[sorted(b[0]), sorted(b[1]), b[2]] for b in bad])
-            r = ask(Q)
+        s.hvy = {re.sub(r"__f\d+$", "", a) for a in heavy if a not in s.comp}
+        if getattr(s, "fewfirst", False):
+            tot = lambda r: sum(k_ is not None and not re.fullmatch(re.escape(r) + r"__f\d+", str(k_)) for y in list(s.cons) if y == r or re.fullmatch(re.escape(r) + r"__f\d+", y) for k_, _ in s.cons[y])
+            H = {r: 2 if tot(r) <= 4 else 3 for r in s.hvy if r in s.L and r not in s.comp and tot(r) > 2 and r + ":leaf" not in s.want}
+            if H: raise Leaf("heavy streams with many readers", H, sorted(legal.NOGLUE))
+        def exact(hv=(), pair=False):   # any assignment (parter.py), not only cuts of the layer order
+            Q = dict(quick=QUICK, pair=pair, more=(getattr(s, "pair", 0) + 1) % 3 if pair else 0, **({"seconds": 3} if QUICK else {}), K=K, sc={k: var[k][0] for k in K}, extra=ex, blk=blk, cons=cons, host=list(host), cap=cap, groups=[[k, [s.net.L[a].inp[i] for i in s.parts(k, j)]] for k in K for j, a in enumerate(s.L[k].inp) if a in s.glue], near=s.near(var), thru=thru, heavy=sorted(hv), big=sorted(heavy), bigw=(24, 12)[getattr(s, "pair", 0) % 2], seed=max(getattr(s, "pair", 0), int(os.environ.get("OWN_SEED", 1))), bad=[[sorted(b[0]), sorted(b[1]), b[2]] for b in bad])
+            if getattr(s, "tries", 0) and not pair: Q.setdefault("seconds", 4)
+            r = ask(Q); s.unans = 0 if r else getattr(s, "unans", 0) + 1
+            if s.unans >= 8 and getattr(s, "tries", 0): raise Unsupported("no division into clusters found")   # a planned form: the next plan is better than the same question with other limits
             return r and {k: part.ORDER[c] for k, c in r.items()}
         if s.glue:   # the heaviest tensors stay in one cluster, the lightest give way first (RULES 267)
             hv = sorted(heavy, key=lambda a: -heavy[a]); n = len(hv)
+            if s.pair:   # every heavy stream that crosses with two ports at both ends; several divisions, the lanes between the hubs are counted only after the placement
+                if not n or s.nodiv >= 3: return None   # three in a row without an answer: this allocation has none
+                r = exact(pair=True); s.nodiv = 0 if r else s.nodiv + 1; return r
             for m in dict.fromkeys([n, 3 * n // 4, n // 2, n // 4, 1] if n else []):
                 if m and (r := exact(hv[:m])): s.log("heavy tensors kept in one cluster", m, "of", n, hv[:m][-3:]); return r
         if s.glue and (r := exact()): return r   # pieces read side by side; first without a heavy crossing
         r = part.split(K, {k: var[k][0] for k in K}, cons, blk, ex, host, cap, thru=thru, bad=[set(b[0]) for b in bad], words={a: 40 for a in heavy})
         if r is None and not s.glue and not bad and len(K) > 64: r = exact()   # a nearly full chip: the cut along the layer order wastes controllers at every cluster border
         return r
+    def widen(s, K, nets):
+        """heavy streams through two joined ports where the neighbour ports and lanes are free, the clusters in the best order for that. -> (clusters, nets, words per picture of the heaviest stream that stays single)"""
+        ioblk.HEAVY[:] = []
+        O_ = [P for P in s.ports if P["t"] == "OUT"]; T0 = s.bottleneck[1]; wire = lambda P: wsteps(s.L[P["a"]]); Z_ = sorted(((wire(P), n[0], P) for P, n in zip(O_, nets[len(nets) - len(O_):]) if wire(P) > T0 * 1.005 and not (os.environ.get("OWN_NOWIDE") and re.fullmatch(os.environ["OWN_NOWIDE"], P["a"]))), key=lambda z: -z[0])
+        if WIDEIN: Z_ = sorted(Z_ + [(wsteps(s.L[P["a"]]), n[0], P) for P, n in ((next(P for P in s.ports if P["t"] == "IN" and s.L[P["a"]].op == "input_layer"), n) for n in nets if n[0][0] == "H") if wsteps(s.L[P["a"]]) > T0 * 1.005], key=lambda z: -z[0])
+        def left(m):   # the slowest stream that stays single when cluster c stands at place m[c]
+            f_ = lambda z: ("C", m[z[1]], z[2]) if z[0] == "C" else z; ioblk.HEAVY[:] = [f_(z[1]) for z in Z_]
+            try: ioblk.route([(f_(a), [f_(z) for z in b]) for a, b in nets])
+            except ValueError: return 1 << 60, 1 << 60
+            q = [z[0] for z in Z_ if f_(z[1]) not in ioblk.WIDE]; return max(q, default=0), sum(q)
+        best_ = left({c: c for c in range(8)}), {c: c for c in range(8)}
+        if best_[0][0] > T0:   # lanes between the hubs are short: another order of the clusters
+            for q in orders():
+                m = {c: i for i, c in enumerate(q)}; v = left(m)
+                if v < best_[0]: best_ = v, m
+                if v[0] <= T0: break
+            m = best_[1]; f_ = lambda z: ("C", m[z[1]], z[2]) if z[0] == "C" else z; nets = [(f_(a), [f_(z) for z in b]) for a, b in nets]; K = {m[c]: z for c, z in K.items()}; s.cl = {k: m[c] for k, c in s.cl.items()}; Z_ = [(w, f_(n), P) for w, n, P in Z_]
+        ioblk.HEAVY[:] = [z[1] for z in Z_]; ioblk.route(nets); ioblk.HEAVY[:] = [z[1] for z in Z_ if z[1] in ioblk.WIDE]
+        for w_, n_, P in Z_: P["wide"] = n_ in ioblk.WIDE; s.log(f"wire of {P['a']}: {w_} steps", "two joined ports" if P["wide"] else "single port: " + ioblk.WHY.get(n_, "?") + f" {n_} -> " + str(next((b for a_, b in nets if a_ == n_), "")))
+        return K, nets, max((w_ for w_, n_, P in Z_ if n_ not in ioblk.WIDE), default=0)
     def compile(s, out, *a, **k):
         """compile_all; a net with 16-bit windows that finds no room is tried once more with those windows calculated (wcol.py): one layer each instead of two movers + 1x1 convs, slower for small maps, but they fit (RULES 103.82)"""
         calc = getattr(s, "calc", False)
@@ -743,12 +783,36 @@ class C:
             why = str(e)
         return big.compile(s.net00, out, why, s.log)
     def fit(s, out, *a, strict=False, **k):
+        """fit_; when the slowest thing is a buffer whose writer waits for too many readers (RULES 305), again with fewer readers per copy (4 -> 3 -> 2): each reader then has room for a block per row. The faster file stays"""
+        if s.mc or a or not REFINE: return s.fit_(out, *a, strict=strict, **k)
+        cy = lambda z: z["bottleneck"][1]; c = s; q = f"{out}.leaf"; w0 = dict(s.want or {}); tr = getattr(s, "tries", 0); first = None
+        def make(w): d = type(s)(s.net0, s.log, w); d.tries = tr; return d
+        s.fewfirst = True   # clusters() raises Leaf when streams heavier than a port have many readers
+        try: i = s.fit_(out, strict=strict, **k)
+        except Leaf as e:
+            s.log(f"few readers per copy: {e.args[1]}"); c = make({**w0, **{g + ":join": 1 for g in e.args[2]}, **{r + ":leaf": n for r, n in e.args[1].items()}})
+            try: i = c.fit_(out, strict=strict, **k)
+            except (Unsupported, KeyError, RuntimeError, AssertionError) as x: s.log(f"few readers per copy: {str(x)[:90]}"); c = make(w0); i = c.fit_(out, strict=strict, **k)
+        def again(c, i, leaf, text):
+            try: d = make({**(c.want or {}), **{g + ":join": 1 for g in i.get("joined", ())}, **{r + ":leaf": n for r, n in leaf.items()}}); j = d.fit_(q, strict=strict, **k)
+            except (Unsupported, KeyError, RuntimeError, AssertionError) as e: s.log(f"{text}: {str(e)[:80]}"); return None
+            s.log(f"{text}: {cy(i)} -> {cy(j)} steps"); return (d, j) if cy(j) < cy(i) and not os.replace(q, out) else None
+        readers = lambda c, r: max((len(c.cons[y]) for y in c.cons if y == r or re.fullmatch(re.escape(r) + r"__f\d+", y)), default=0)
+        for _ in range(3):
+            m = re.fullmatch(r"(.+?)(?:__f\d+)? \(stores\)", str(i["bottleneck"][0])); r = m and m[1]
+            if not r or r not in c.L or r in c.comp or r in s.net.inputs: break
+            n = min(int((c.want or {}).get(r + ":leaf", legal.FAN)), readers(c, r)) - 1
+            if n < 2 or not (z := again(c, i, {r: n}, f"{r}: at most {n} readers per copy")): break
+            c, i = z
+        if os.path.exists(q): os.remove(q)
+        return i
+    def fit_(s, out, *a, strict=False, **k):
         """one context, layers as they are"""
         J = legal.joins(s.want or {}); legal.NOGLUE.clear(); legal.NOGLUE.update(J); first = None; seen = set(); on = legal.GLUE
         try:
             if s.joined: legal.GLUE = False
             while True:
-                try: return s.compile_(out, *a, **k)
+                try: i = s.compile_(out, *a, **k); return dict(i, joined=sorted(legal.NOGLUE)) if isinstance(i, dict) else i
                 except (KeyError, Unsupported) as e:
                     if os.environ.get("OWN_TB"): import traceback; traceback.print_exc()
                     why = f"layer {getattr(s, 'now', '?')}: {str(e).strip(chr(39))}" if isinstance(e, KeyError) else str(e)
@@ -776,7 +840,7 @@ class C:
         if s.why: raise Unsupported("; ".join(s.why))
         why = "the net does not fit into 8 clusters"
         if sum(x.op != "input_layer" for x in s.L.values()) > 8 * 16: raise Unsupported(why)   # one layer unit per layer, 16 per cluster: no need to search
-        mode = s.modes(); t1 = t0; last = set()
+        mode = s.modes(); t1 = t0; last = set(); tried_ = set()
         s.thru = set(s.wthru); tried = 0; s.wasown = os.environ.get('OWN_OWNBLK', '1') == '0'
         SK = [float(z) for z in os.environ.get("OWN_SKIP", "1.5,1").split(",")] if s.extra else [1.]   # depth of the short branch before a join: 1 = the delay by rows, too little at full speed (unet_s_16 on the chip: 164 FPS, with 1.5: 262 = the slowest layer)
         for bud, far, s.skip, own in [(b, f, z, o) for f in (0, 1) for b in ([budget] if budget else (400, 340, 280, 230, 190, 150, 120, 90, 60, 30)) for z in SK for o in ((1, 0) if os.environ.get('OWN_OWNBLK', '1') != '0' else (0,))]:
@@ -792,7 +856,9 @@ class C:
             last.add((repr(var), repr(sorted(s.thru)), s.skip, repr((s.more, sorted(s.apart), s.blk)))); PL = None; bad_ = s.arcs(var) if s.glue and os.environ.get('OWN_ARCS', '1') != '0' else []
             if bad_: s.log(f'  {len(bad_)} groups that cannot share a cluster, e.g.', sorted(bad_[0][0]))
             hin = [y for y in s.L.values() if y.op == "input_layer"]; hv_ = WIDEIN and not s.mc and hin and hasattr(s, 'bottleneck') and max(map(wsteps, hin)) > s.bottleneck[1] * 1.005
-            for cap in (z for c_ in learn(s, part.CAP, dict(part.CAP, SC=52, M=104), dict(part.CAP, L=14, SC=44, M=88, IN=7, OUT=7), dict(part.CAP, L=12, SC=38, M=76, IN=6, OUT=6), dict(part.CAP, L=10, SC=32, M=64, IN=5, OUT=5)) for z in ([dict(c_, HOSTIN=2)] if hv_ else []) + [c_]):
+            s.nodiv = 0
+            trys = itertools.chain(((dict(part.CAP), q) for q in range(1, PAIRS + 1)) if PAIR and s.glue and not QUICK and not s.mc and repr(var) not in tried_ and not tried_.add(repr(var)) else (), ((c_, 0) for c_ in (z for c_ in learn(s, part.CAP, dict(part.CAP, SC=52, M=104), dict(part.CAP, L=14, SC=44, M=88, IN=7, OUT=7), dict(part.CAP, L=12, SC=38, M=76, IN=6, OUT=6), dict(part.CAP, L=10, SC=32, M=64, IN=5, OUT=5)) for z in ([dict(c_, HOSTIN=2)] if hv_ else []) + [c_])))
+            for cap, s.pair in trys:
                 try:
                     s.cl = s.clusters(var, mode, cap, bad_)
                     if s.cl is None: continue
@@ -827,9 +893,10 @@ class C:
                         nets, s.l4_portals = _apply_l4(nets, mv)
                         ioblk.route(nets)
                         K = {g[c]: z for c, z in K.items()}; s.cl = {k: g[c] for k, c in s.cl.items()}
+                    if s.pair and os.environ.get("OWN_WIDE", "1") != "0" and not getattr(s, "l4_portals", None) and (w_ := s.widen(K, nets)[2]) > 1.06 * s.bottleneck[1]: raise ValueError(f"a heavy stream keeps one port: {w_} steps")
                     break
                 except (Unsupported, ValueError) as e:
-                    why = str(e); PL = None
+                    why = str(e); PL = None; s.log(f"  budget {bud}, {len(set(s.cl.values()))} clusters refused: {why[:160]}")
                     if getattr(e, "cluster", None) is not None and getattr(s, "tries", 0):
                         cf_ = s.conflict(N[e.cluster], E[e.cluster], e.cluster)
                         if cf_ not in bad_ and len(bad_) < 12: bad_.append(cf_); s.again = True; tried -= cf_[2] and s.skip == SK[-1]
@@ -846,33 +913,20 @@ class C:
             if os.environ["OWN_XLOG"] == "2": print("PLACE", {c: [(t[:3], k if isinstance(k, (str, int)) else "/".join(map(str, k)), i) for (t, k), i in zip(N[c], PL[c])] for c in N}, flush=True)
         ioblk.HEAVY[:] = []
         if os.environ.get("OWN_WIDE", "1") != "0" and not s.mc and not getattr(s, "l4_portals", None):   # heavy streams through two joined ports, where the neighbour ports are free
-            O_ = [P for P in s.ports if P["t"] == "OUT"]; T0 = s.bottleneck[1]; wire = lambda P: wsteps(s.L[P["a"]]); Z_ = sorted(((wire(P), n[0], P) for P, n in zip(O_, nets[len(nets) - len(O_):]) if wire(P) > T0 * 1.005), key=lambda z: -z[0])
-            if WIDEIN: Z_ = sorted(Z_ + [(wsteps(s.L[P["a"]]), n[0], P) for P, n in ((next(P for P in s.ports if P["t"] == "IN" and s.L[P["a"]].op == "input_layer"), n) for n in nets if n[0][0] == "H") if wsteps(s.L[P["a"]]) > T0 * 1.005], key=lambda z: -z[0])
-            def left(m):   # the slowest stream that stays single when cluster c stands at place m[c]
-                f_ = lambda z: ("C", m[z[1]], z[2]) if z[0] == "C" else z; ioblk.HEAVY[:] = [f_(z[1]) for z in Z_]
-                try: ioblk.route([(f_(a), [f_(z) for z in b]) for a, b in nets])
-                except ValueError: return 1 << 60, 1 << 60
-                q = [z[0] for z in Z_ if f_(z[1]) not in ioblk.WIDE]; return max(q, default=0), sum(q)
-            best_ = left({c: c for c in range(8)}), {c: c for c in range(8)}
-            if best_[0][0] > T0:   # lanes between the hubs are short: another order of the clusters
-                for q in orders():
-                    m = {c: i for i, c in enumerate(q)}; v = left(m)
-                    if v < best_[0]: best_ = v, m
-                    if v[0] <= T0: break
-                m = best_[1]; f_ = lambda z: ("C", m[z[1]], z[2]) if z[0] == "C" else z; nets = [(f_(a), [f_(z) for z in b]) for a, b in nets]; K = {m[c]: z for c, z in K.items()}; s.cl = {k: m[c] for k, c in s.cl.items()}; Z_ = [(w, f_(n), P) for w, n, P in Z_]
-            ioblk.HEAVY[:] = [z[1] for z in Z_]; ioblk.route(nets); ioblk.HEAVY[:] = [z[1] for z in Z_ if z[1] in ioblk.WIDE]
-            for w_, n_, P in Z_: P["wide"] = n_ in ioblk.WIDE; s.log(f"wire of {P['a']}: {w_} steps", "two joined ports" if P["wide"] else "single port: " + ioblk.WHY.get(n_, "?") + f" {n_} -> " + str(next((b for a_, b in nets if a_ == n_), "")))
+            K, nets = s.widen(K, nets)[:2]
         if os.environ.get("OWN_LINK", "1") != "0":   # a wire between two clusters can be slower than every layer (8 bytes in 2 steps): the estimate says so, the planner compares true speeds (RULES 103.236)
             for P in s.ports:
                 if P["t"] == "OUT" and s.L[P["a"]].op != "input_layer" and (w := wsteps(s.L[P["a"]]) // (2 if P.get("wide") else 1)) > s.bottleneck[1]: s.log(f"wire of {P['a']} between clusters: {w} steps"); s.bottleneck = P["a"] + " (wire)", w
         if os.environ.get("OWN_OWNBLK", "1") != "0" and (w := access.worst(s, mode, var)) and w[0] > s.bottleneck[1]: s.log(f"memory block of {w[1]}, read by {w[2]}: {w[0]} accesses"); s.bottleneck = w[1] + " (memory block)", w[0]
-        if (w := max(((v_, k) for k, v_ in access.stall(s, mode, var).items()), default=(0, 0)))[0] > s.bottleneck[1]: s.bottleneck = w[1] + " (stores)", round(w[0])
+        st_ = access.stall(s, mode, var)
+        if (w := max(((v_, k) for k, v_ in st_.items()), default=(0, 0)))[0] > s.bottleneck[1]: s.bottleneck = w[1] + " (stores)", round(w[0])
         s.info = dict(layers=len(var), clusters=len(N), sc=sum(v[0] for v in var.values()), bottleneck=s.bottleneck, est_fps=round(400e6 / max(1, s.bottleneck[1])))
         if s.mc:
             if os.environ.get("OWN_STAY", "1") == "1": import resident; resident.note(s, K, N, E, PL, mode, var, cl0)
             return K, nets
         i = s.net.L[s.net.inputs[0]]; f = lambda x, e: dict(name=x.full, shape=(x.ho, x.wo, x.o) if e else (x.h, x.w, x.c), scale=front.steps(x.P["layer_params/" + ("output" if e else "input") + "_scales"]), zp=int(round(front.scal(x.P["layer_params/" + ("output" if e else "input") + "_zero_points"]))), orig=x.orig)
-        hefnew.make(dict(name=s.net.name, inp=f(i, 1), outs=[dict(f(o, 0), bytes=2 if o.bits.endswith("a16") else 1, name=s.net.L[o.inp[0]].full) for o in (s.net.L[a] for a in s.net.outputs)], clusters=K, nets=nets, l4=getattr(s, "l4_portals", [])), out); s.info = dict(layers=len(var), clusters=len(N), sc=sum(v[0] for v in var.values()), bottleneck=s.bottleneck, est_fps=round(400e6 / max(1, s.bottleneck[1])), t_choose=round(t1 - t0, 1), t_place=round(t2 - t1, 1), t_all=round(time.time() - t0, 1), var={k: (v, mode[k]) for k, v in var.items()}); return s.info
+        slow_ = sorted(k for k, v_ in st_.items() if v_ > .97 * s.bottleneck[1])
+        hefnew.make(dict(name=s.net.name, inp=f(i, 1), outs=[dict(f(o, 0), bytes=2 if o.bits.endswith("a16") else 1, name=s.net.L[o.inp[0]].full) for o in (s.net.L[a] for a in s.net.outputs)], clusters=K, nets=nets, l4=getattr(s, "l4_portals", [])), out); s.info = dict(layers=len(var), clusters=len(N), sc=sum(v[0] for v in var.values()), bottleneck=s.bottleneck, slow=slow_, est_fps=round(400e6 / max(1, s.bottleneck[1])), t_choose=round(t1 - t0, 1), t_place=round(t2 - t1, 1), t_all=round(time.time() - t0, 1), var={k: (v, mode[k]) for k, v in var.items()}); return s.info
 def can_compile(har):
     """(True, []) or (False, [reasons])"""
     try:

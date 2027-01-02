@@ -10,6 +10,7 @@ def solve(q, C):
     cap_in = q["cap"].get("HOSTIN", 1)   # 2 = the picture through two joined ports (RULES 278)
     IN = [[] for _ in R]; OUT = [[] for _ in R]; MEM = [[] for _ in R]
     for a, cs in q["cons"].items():
+        two = 2 if q.get("pair") and a in q.get("big", ()) else 1   # a heavy stream needs two joined ports at both ends (RULES 265, 305)
         b = q["blk"].get(a, 0); L = [k for k in cs if k is not None]; far = []
         if a in q.get("thru", {}):   # the output always goes through a port; every reader has its own port and receive ring (part.py counts the same)
             w, ring = q["thru"][a]
@@ -23,12 +24,13 @@ def solve(q, C):
             if a in host: u = M.NewIntVar(0, 8, ""); M.Add(2 * u >= n); IN[c] += [u] * cap_in; ob.append(2 * u); continue
             e = M.NewBoolVar(""); far.append(e); u = M.NewIntVar(0, 8, "")   # e: a is read in cluster c but written elsewhere
             for k in L: M.Add(e >= x[k][c] - x[a][c])
-            M.Add(2 * u >= n).OnlyEnforceIf(e); M.Add(u >= e); IN[c].append(u); ob += [6 * e, u]
+            M.Add(2 * u >= n).OnlyEnforceIf(e); M.Add(u >= e); IN[c].append(two * u); ob += [(q.get("bigw", 6) if a in q.get("big", ()) else 6) * e, u]
         if a in host: continue
         if a in q.get("heavy", ()): [M.Add(e == 0) for e in far]   # more words than the port moves in the time of the slowest layer
         o = M.NewBoolVar(""); [M.Add(o >= e) for e in far]
         if None in cs: M.Add(o == 1)
-        for c in R: y = M.NewBoolVar(""); M.Add(y >= o + x[a][c] - 1); OUT[c].append(y); MEM[c].append(b * y)
+        if two == 2: ob.append(q.get("bigw", 6) * o)
+        for c in R: y = M.NewBoolVar(""); M.Add(y >= o + x[a][c] - 1); OUT[c].append(two * y); MEM[c].append(b * y)
     for k, P in q["groups"]:
         P = [p for p in P if p in x]
         if len(P) < 3: continue
@@ -50,12 +52,16 @@ def solve(q, C):
         M.Add(sum(x[k][c] for k in K) <= cap["L"]); M.Add(sum(q["sc"][k] * x[k][c] for k in K) <= cap["SC"]); M.Add(sum(MEM[c]) + sum(q["extra"].get(k, 0) * x[k][c] for k in K) <= cap["M"]); M.Add(sum(IN[c]) <= cap["IN"]); M.Add(sum(OUT[c]) <= cap["OUT"])
     if not q.get("quick"): M.Minimize(sum(ob))   # quick: the planner of contexts only asks whether the net fits
     s = cp_model.CpSolver(); s.parameters.num_workers = 8; s.parameters.random_seed = q.get("seed", 1); s.parameters.interleave_search = True; s.parameters.max_deterministic_time = q.get("seconds", 8) / (3 if len(K) > 90 else 1); s.parameters.max_time_in_seconds = 60
+    if q.get("pair"): s.parameters.max_deterministic_time = 3; s.parameters.max_time_in_seconds = 5   # one of several tries: an answer comes early or not at all
     if len(K) > 90 and not q.get("quick"): s.parameters.interleave_search = False; s.parameters.max_deterministic_time = 1e9; s.parameters.max_time_in_seconds = 25; s.parameters.relative_gap_limit = .25   # real parallel search: the interleaved one needed 100 s for 120 layers
     st = s.Solve(M); return {k: next(c for c in R if s.Value(x[k][c])) for k in K} if st in (cp_model.OPTIMAL, cp_model.FEASIBLE) else None
 def answer(q):
     r = None; cap = q["cap"]; lo = max(-(-len(q["K"]) // cap["L"]), -(-sum(q["sc"].values()) // cap["SC"]), 1)
     big = len(q["K"]) > 90
+    lo = min(8, lo + q.get("more", 0))   # one or two clusters more than the least: easier to place, more streams between the clusters
+    t0 = time.time()
     for C in range(8 if (q.get("quick") or big) and lo <= 8 else lo, 9):
+        if q.get("pair") and time.time() - t0 > 8: break
         r = solve(q, C)
         if r: break
     return r

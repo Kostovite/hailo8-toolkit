@@ -8,7 +8,10 @@ def s2d(x):
     W, V = up(x.w, 8), up(x.wo, 8); C, D, E, F, G = r(0x8000, 0x2000, 0x800), r(0x8000, 0x2026, 0x800), r(0x40000000, 0x80000026, 0x8032), r(0x40000200, 0x90800020, 0x843a), r(0x8200, 0x10802000, 0xc28)
     K = r(0, 0x26); st = (E, F, G, D)
     c = (Z, C, D, *lp(V - 1, *st), E, F) if W % 2 == 0 else (Z, C, K, E, F) if V == 1 else (Z, C, D, *lp(V - 2, *st), E, F, G, K, E, F)   # odd: the last pair has no second strip
-    return (*HEAD, *lp(x.ho, r(0, 0, 0xa0, 2), Z, *lp(2, ROW, Z, *lp(x.c, *c), r(0x200, 0x10800000, 0x428), END), Z, *J8, Z), Z)
+    if W % 2 == 0 and V * x.c - 1 < 16384: body = (Z, C, D, *lp(V * x.c - 1, *st), E, F)   # the next channel follows like the next strip: 4 steps per pair of strips without a pause (RULES 307)
+    elif W % 2 and x.c > 1: one = (K, E, F) if V == 1 else (D, *lp(V - 2, *st), E, F, G, K, E, F); body = (Z, C, *lp(x.c - 1, *one, G), *one)
+    else: body = lp(x.c, *c)
+    return (*HEAD, *lp(x.ho, r(0, 0, 0xa0, 2), Z, *lp(2, ROW, Z, *body, r(0x200, 0x10800000, 0x428), END), Z, *J8, Z), Z)
 def d2s(x):
     """one input row = two output rows; the strips of two channels are zipped into two output strips"""
     V, Vo = up(x.w, 8), up(x.wo, 8); B, C, D, E, F, G = r(0x8000, 0x2000, 0x800), r(0, 0x2020, 0x800), r(0, 0x20, 0, 2), r(0x8000, 0x80000024, 0x8032), r(0x200, 0x90800026, 0x843a), r(0x8200, 0x10802000, 0xc28)

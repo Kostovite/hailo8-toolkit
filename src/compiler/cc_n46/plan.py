@@ -88,6 +88,15 @@ class Table:
             try: p, ax = pieces(gx if str(w)[0] == "g" else x, w); o = [s.opts(y) for y in p]
             except (Unsupported, KeyError, AssertionError): continue
             if all(o): F.append(Form(w, p, ax, o))
+        if x.op == "conv" and x.k == 3 and x.s == 2 and x.bits == "a8_w8_a8" and k not in legal.NOGLUE:   # with joining layers the edge pieces are 2 strips wide (legal.splitw, RULES 305): other pieces, other steps
+            s.E = getattr(s, "E", {}); legal.NOGLUE.add(k)
+            try:
+                for f in F:
+                    if re.fullmatch(r"w\d+", str(f.w)):
+                        try: p, ax = pieces(x, f.w); o = [s.opts(y) for y in p]
+                        except (Unsupported, KeyError, AssertionError): continue
+                        if all(o) and [y.wo for y in p] != [y.wo for y in f.p]: s.E[k, f.w] = Form(f.w, p, ax, o)
+            finally: legal.NOGLUE.discard(k)
         s.F[k] = F; return F
 def need(src, f, i, j):
     """pieces of form src which piece i of form f reads on input j"""
@@ -123,7 +132,7 @@ def plan(tab, T, beam=60, base={}):
             if not B: raise Unsupported(f"{k}: a piece of a joined tensor is split")
             continue
         F = [f for f in tab.forms(k) if f.best <= T]; F = [f for f in F if not (f.axis and f.n > 4 and sum(f.w3(T)) > 100)] or F   # 5 pieces or more stand in the cluster of their reader
-        if JOINS and x.op in ("conv", "dw") and k not in legal.NOGLUE and (k in JOINX or sum(k in y.inp for y in N.values()) > 1 or any(k in y.inp and y.op in ('concat', 'glue') for y in N.values())): F = F + [joined(f) for f in F if f.axis]   # several readers: pieces with joining layers behind them are one more choice
+        if JOINS and x.op in ("conv", "dw") and k not in legal.NOGLUE and (k in JOINX or sum(k in y.inp for y in N.values()) > 1 or any(k in y.inp and y.op in ('concat', 'glue') for y in N.values())): F = F + [joined(getattr(tab, "E", {}).get((k, f.w), f)) for f in F if f.axis]   # several readers: pieces with joining layers behind them are one more choice
         if not F: raise Unsupported(f"{k}: fastest form has {min((f.best for f in tab.forms(k)), default=None)} steps")
         E = []; why = collections.Counter()
         for c0, sel, rd, u in B:
@@ -300,6 +309,10 @@ def search(net, log=lambda *a: None, step=1.05):
         H = {k + ":heads": n for k, x in net.L.items() if x.op == "esub" and isinstance(getattr(x, "g", 1), int) and getattr(x, "g", 1) % n == 0}
         if H: HL += [{**b, **H} for b in ([SK, {}] if SK else [{}])]
     if HL: old = min(R, default=(1 << 40,))[0]; addall(HL[::-1]); log("heads in parts", old, "->", min(R, default=(0,))[0])
+    if R and os.environ.get("OWN_HEAVYJOIN", "1") == "1":   # streams heavier than one port (a word in 2 steps) with several readers: with joining layers from the start. Glued plans look cheaper and then find no place (res_t_8, RULES 305)
+        T0 = min(R)[0]; H_ = [k for k, x in net.L.items() if x.op == "conv" and x.bits == "a8_w8_a8" and 2 * x.ho * up(x.wo, 8) * up(x.o, 8) * 8 > T0 * 1.005]; rd_ = lambda k: [y for y in net.L.values() if k in y.inp]
+        J1 = {k + ":join": 1 for k in H_ if len(rd_(k)) > 1}; J2 = {**J1, **{k + ":join": 1 for k in H_ if any(y.op == "conv" and y.s == 2 for y in rd_(k))}}   # pieces of a stride-2 reader lie across the pieces of its writer
+        for J_ in [J1] * bool(J1) + [J2] * (J2 != J1): log("joining layers behind heavy streams", sorted(J_)); [add({**b, **J_}) for b in ([SK, {}] if SK else [{}])]
     CA = [k for k, x in net.L.items() if wcol.can(x)] if os.environ.get("OWN_WCOL") is None else []
     if CA:   # 16-bit windows calculated as one layer (wcol.py): all of them, and only those whose detour is slower at one unit per layer
         def low(b, k):
@@ -360,6 +373,24 @@ def rounds(S, build, tries=24, width=4, log=lambda *a: None, now=1 << 60):
             if all(S[z][0] >= best[0] * .98 for z in I if z > j): break
         g.close()
     return (best and best[1]), L
+CLIMB = int(os.environ.get("OWN_CLIMB", 8))
+def climb(net, budget, D, build, log=lambda *a: None):
+    """The planner counts the steps of the layers, the finished file also knows the waiting at memory blocks. All layers that are the slowest in the file get a faster form, together (one alone gains nothing beside an equal one); repeated while it helps (RULES 308)"""
+    def table(w): t = Table(legal.run(front.L_(**net.__dict__), {a: v for a, v in w.items() if a.endswith(":skip") or v in ("skip", "unfuse")})); return t
+    tab = None; tried = set(); n = 1000
+    for _ in range(CLIMB):
+        i = D["i"]; T = i["bottleneck"][1]; w = i["want"]; tab = tab or table(w); new = []
+        for q in (.9, .78, .66):
+            v = dict(w)
+            for k in dict.fromkeys(z.split("__")[0] for z in [*i.get("slow", ()), str(i["bottleneck"][0]).split(" ")[0]]):
+                if k not in tab.net.L or k + ":join" in w or k + ":heads" in w: continue
+                F = [f for f in tab.forms(k) if f.best <= q * T and f.w != w.get(k, 1)]
+                if F: v[k] = min(F, key=lambda f: (f.sc(q * T), f.n, f.best)).w
+            if v != w and (z := json.dumps(v, sort_keys=True)) not in tried: tried.add(z); new.append(v)
+        if not new: break
+        log("climb from", T, i["bottleneck"][0], [{k: a for k, a in v.items() if w.get(k) != a} for v in new]); g = build([(n + j, T, 0, budget, v) for j, v in enumerate(new)]); n += len(new)
+        for j, cy, e in g: log("climb", cy or e)
+        if D["i"]["bottleneck"][1] > T * .997: break
 def fast(net, out, log=lambda *a: None, C=None):
     """compiles the fastest plan that can be placed (four at a time, OWN_JOBS processes); None if no plan is faster than the plain form (or the net has layers the planner cannot judge)"""
     global _G
@@ -381,6 +412,8 @@ def fast(net, out, log=lambda *a: None, C=None):
                 if os.path.exists(z[-1]): os.remove(z[-1])
     best, L = rounds(S, build, log=log)
     if best is None: return None
+    try: climb(net, S[best][2], D, build, log)
+    except (Unsupported, KeyError, AssertionError, AttributeError, TypeError, ValueError, IndexError) as e: log("no climb:", repr(e)[:160])
     return dict(D["i"], search=ts, refused=L, t_all=round(time.time() - t, 1))
 if __name__ == "__main__" and len(ARGV) > 2: print(json.dumps({k: v for k, v in (fast(ARGV[1], ARGV[2], lambda *a: print(*a, file=sys.stderr)) or {}).items() if k != "var"})); sys.exit()
 if __name__ == "__main__":
