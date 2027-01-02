@@ -76,7 +76,6 @@ def variants(x):
         for n in range(1, 9):
             for G in range(1, 10 if x.k == 1 else 9):
                 if G > 1 and n * G >= up(x.o, 8) + n: continue
-                if max(x.s, x.sw) > x.k > 1 and G not in (5, 6, 8): continue   # stride larger than the kernel (3x3 stride 4): 43 % of the values wrong without a message with G = 1, 2, 3, 4, 7, exact with 5, 6, 8 on the chip; cause open (RULES 321)
                 if getattr(x, "tr", 0) and n > 1 and (not mm.MMN or not mm.ANY and n != 4 or n * G != up(x.o, 8)): continue
                 if wbytes(x, n, G) > 0x4000 + MAXB * 0x8000 or getattr(x, "tr", 0) and up(x.o, 8) % G: continue
                 for od in ("r1",) if x.k == 1 else ("r1", "col", "mid") if x.s == 2 else ("r1", "col"):

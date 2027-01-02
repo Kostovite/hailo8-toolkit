@@ -15,11 +15,20 @@ Speed of a network = 400,000,000 / steps of its slowest part. A part is a layer 
 7. **A reader of 8 rows at a time does not make its writer wait.** It stands a whole group of rows behind.
 8. **The picture from the host obeys rule 4 as well.** 224 x 224 x 3 through one port = 37,632 steps; the chip ran 37,707. It needs two joined ports to go faster (`owncc.widen`, now part of the estimate).
 
+- **Result stream to the PC:** a row takes 1.0262 x words + 16.5 steps (1 word = 8 bytes). Checked on shapes that were not used for the fit: 0.997 to 1.011. Why the fixed part exists is not known.
+- **The ring the PC writes** obeys the memory-block law as well: one access per step, so a frame needs at least the stores of the PC plus the fetches of its reader. The PC stores the real channels (3 of a picture), not groups of 8. 9 shapes: 1.004 to 1.012.
+- **Store loop of a layer with a second input:** it always writes 8 x units per strip x groups x rounds channels. When that is more than the layer has, the surplus overwrites good values without a message. Such forms are refused.
+- **Second aligner:** it keeps its last number until it is cleared by its own bits (0x1000 + 0x100).
+
 ## Compiler findings (not properties of the chip)
 
 - **Division into clusters** is answered by `src/compiler/cpp/parter_fast.cpp` (annealing, a fixed number of moves, repeatable), with the exact solver as fallback. Without the built program only the solver is used.
 - **Pieces read side by side:** the division allows at most 2 pieces of a reader to come from other clusters. A reader of 3 pieces therefore needs one beside it. hyb_s_8 failed on this alone; a joining layer behind the light tensor conv5 makes a division possible. This is not automatic yet.
 - **Repair loop:** when the finished file is slower than its plan, the same plan is divided again from other starts and with fewer readers per copy.
+
+- **Padding word of a rewritten layer (wrong values, fixed 2 January 2027):** a layer with padding written as an own step (usual in files exported from PyTorch) was rewritten with equal padding, but kept the word "no padding". The calculated 8-bit writer then started the window one pixel late, without a message. Affected: 3x3 layers with stride 2 or 4 behind another layer, in forms without a learned program. Files of such networks made by an earlier version should be compiled again.
+- **Joining layers** never read more than 4 pieces; joined tensors still need the two-port tries and the free cluster search. hyb_s_8 with a plan made by hand: 1,350 before, 8,829 FPS after, exact.
+- **A working file early:** the plain form is written first and is only replaced by a faster file. Stopping the compiler early therefore leaves a correct but slow file.
 
 ## Refuted
 

@@ -14,7 +14,7 @@ def pick(x, a, n, clone, last):
     P = {"kernel": K, "bias": np.zeros(x.o, int), "output_stage/mult_shift": one(1), "zero_point_in": one(0), "padding_const_value": one(0), "bias_feed_repeat": one(1), pw + "x_points": np.array([-32767, 32767]), pw + "slopes_m": np.array([512] * 3), pw + "slopes_e": np.array([4] * 3), pw + "offsets": np.zeros(3, int)}
     if wide: from legal import SEL16 as S; P.update({"kernel": K.astype(int) // 64 * S[0], "zp_kernel": one(0), "bias_factor": one(1), "output_stage/mult_shift": one(0), pw + "x_points": np.array([-2147483647, 0, 2147483647]), pw + "slopes_m": np.array([S[1]] * 4), pw + "slopes_e": np.array([S[2]] * 4), pw + "offsets": np.zeros(4, int)})
     for i in range(n):
-        h, w = -(-a.ho // 2), -(-a.wo // 2); b = clone(x, name=x.name if last and i == n - 1 else f"{x.name}__v{i}", op="dw", k=3, kw=3, s=2, sw=2, c=x.o, cs=[x.o], h=a.ho, w=a.wo, ho=h, wo=w, inp=[a.name], P=P, groups=x.o, geo=None, g=None, m=None, bits="a16_w16_a16" if wide else "a8_w8_a8", keep=True, **({} if wide else dict(geo0=((1, 2 * (h - 1) + 2 - a.ho, 1, 2 * (w - 1) + 2 - a.wo), (1, 1))))); out.append(b); a = b
+        h, w = -(-a.ho // 2), -(-a.wo // 2); b = clone(x, name=x.name if last and i == n - 1 else f"{x.name}__v{i}", op="dw", k=3, kw=3, s=2, sw=2, pad="SAME", c=x.o, cs=[x.o], h=a.ho, w=a.wo, ho=h, wo=w, inp=[a.name], P=P, groups=x.o, geo=None, g=None, m=None, bits="a16_w16_a16" if wide else "a8_w8_a8", keep=True, **({} if wide else dict(geo0=((1, 2 * (h - 1) + 2 - a.ho, 1, 2 * (w - 1) + 2 - a.wo), (1, 1))))); out.append(b); a = b
     return out
 def native(x, pads, d):
     """geometry when the generator has a program for it at stride 1"""
@@ -77,7 +77,7 @@ def rewrite(x, clone):
     if not same: raise Unsupported(f"layer {x.name}: kernel {x.k}x{x.kw}, padding {pads}, dilation {d}, stride {s}: no program")
     m = max(q) if x.op == "dw" or q[0] != q[1] and kcol.conf(kcol.geom(2 * q[0] + 1, 2 * q[1] + 1, 1, 1, q[0], q[0], q[1], q[1])) not in kcol.books() else None; q = [m, m] if m is not None else q
     if max(q) > 3: raise Unsupported(f"layer {x.name}: kernel {x.k}x{x.kw}, padding {pads}, dilation {d}: larger than 7x7")
-    nh, nw = 2 * q[0] + 1, 2 * q[1] + 1; K = fill(K, nh, nw, (q[0] - pads[0], q[1] - pads[2]), d, z); P = dict(P, kernel=K); kw = dict(P=P, k=nh, kw=nw, geo=None)
+    nh, nw = 2 * q[0] + 1, 2 * q[1] + 1; K = fill(K, nh, nw, (q[0] - pads[0], q[1] - pads[2]), d, z); P = dict(P, kernel=K); kw = dict(P=P, k=nh, kw=nw, geo=None, pad="SAME")   # the padding is now equal on all sides: with the old word (VALID) cr1.py starts the window one pixel late (RULES 321)
     first = 2 if n and (nh == nw == 3 or x.bits == "a16_w16_a16") else 1; a = clone(x, name=x.name if first == s else x.name + "__h", s=first, sw=first, ho=-(-x.h // first), wo=-(-x.w // first), g=kcol.geom(nh, nw, 1, 1, q[0], q[0], q[1], q[1]) if x.op == "conv" and first == 1 and (nh, nw) not in ((1, 1), (3, 3)) else None, **kw)
     return [a] + (pick(x, a, n - (first == 2), clone, True) if n - (first == 2) else [])
 def widths(x, p, clone, select, src):

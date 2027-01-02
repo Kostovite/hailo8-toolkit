@@ -79,6 +79,7 @@ def tables(g, I, O):
 
 def ready(x, I, O, n, v):
     ph = max((x.ho - 1) * x.s + x.k - x.h, 0); pw = max((x.wo - 1) * x.sw + x.kw - x.w, 0)
+    if not str(x.pad).startswith("SAME") and (ph or pw): raise KeyError("the layer says no padding, its output size needs some")   # never guess: the window would start one pixel late without a message (RULES 321)
     pads = (ph - ph // 2, ph // 2, pw - pw // 2, pw // 2) if x.pad == "SAME" else (ph // 2, ph - ph // 2, pw // 2, pw - pw // 2) if str(x.pad).startswith("SAME") else (0, 0, 0, 0)
     g = dict(kcol.geom(x.k, x.kw, 1, 1, *pads), h=x.h, ho=x.ho, w=x.w, wo=x.wo, W=up(x.w, 8), V=up(x.wo, 8), R=up(up(x.o, 8), n * v[1]), G=v[1], n=n, c=x.c, s=x.s, o=x.o)
     return tree(g, I[0]["n"]), kcol.lists(tables(g, I, O))
