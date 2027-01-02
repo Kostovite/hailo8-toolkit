@@ -54,6 +54,8 @@ static void print_compile_help() {
         "Compiles a quantized .har model into a Hailo-8 .hef binary using the\n"
         "closed-form Rules 1-301 compiler.\n\n"
         "Default environment flags (override in shell if needed):\n"
+        "  OWN_PLAN=1      Plan the form and units of every layer for speed (minutes);\n"
+        "                  OWN_PLAN=0 = plain form, seconds, several times slower file\n"
         "  OWN_L4P=1       Unlock all 8/8 L4 SRAM portal engines across contexts\n"
         "  OWN_PREFETCH=1  Overlap next-context DMA config pre-fetch in op[0]\n"
         "  OWN_STAY=1      Keep unchanged weight blocks resident across contexts\n"
@@ -305,7 +307,7 @@ int main(int argc, char** argv) {
         if (rest.empty() || rest[0] == "-h" || rest[0] == "--help") { print_compile_help(); return 0; }
         const char* defs[][2] = {
             {"OWN_LANE16", "1"}, {"OWN_C1", "1"}, {"OWN_CR1", "1"}, {"OWN_IA2_COL", "1"},
-            {"OWN_WCOL_S2", "1"}, {"OWN_L4P", "1"}, {"OWN_PREFETCH", "1"}, {"OWN_STAY", "1"}, {"OWN_PLAN", "0"}
+            {"OWN_WCOL_S2", "1"}, {"OWN_L4P", "1"}, {"OWN_PREFETCH", "1"}, {"OWN_STAY", "1"}, {"OWN_PLAN", "1"}
         };
         for (auto& kv : defs) setenv(kv[0], kv[1], 0);
         const fs::path cc = root / "src" / "compiler" / "cc_n46" / "owncc.py";
