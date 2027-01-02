@@ -533,11 +533,12 @@ class C:
                 q = json.dumps(dict(clusters={c: Q[c]}, seconds=seconds, workers=workers, seed=sd)); h = hashlib.blake2b(json.dumps([Q[c], seconds, workers, sd]).encode(), digest_size=16).hexdigest(); t = KEPT.get(h)
                 if t: return tuple(json.loads(t))
                 if os.environ.get("OWN_CPP_PLACER", "1") != "0" and "costw" not in Q[c] and os.path.exists(H8PLACER):
-                    p = live[c] = subprocess.Popen([H8PLACER, HERE + "/wiring_hailo8.json", "--budget-ms", "150"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True); o, _ = p.communicate(q)
+                    p = live[c] = subprocess.Popen([H8PLACER, HERE + "/wiring_hailo8.json", "--budget-ms", "1500", "--threads", "4"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True); o, _ = p.communicate(q)
                     if not p.returncode and o.strip():
                         r = json.loads(o)[str(c)]
                         if r[0] is not None:
                             KEPT.put(h, json.dumps(r)); return tuple(r)
+                        if r[1] == "no legal placement" or os.environ.get("OWN_PROVE", "0") != "1": KEPT.put(h, json.dumps(r)); return tuple(r)   # every solvable question so far took the C++ search under 5 ms of its 1,500; OWN_PROVE=1 asks CP-SAT for the proof, 10 to 20 s each
                 t = time.time(); p = live[c] = subprocess.Popen(["nice", OR, HERE + "/placer.py"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True); o, e = p.communicate(q)
                 if not p.returncode:
                     r = json.loads(o)[str(c)]

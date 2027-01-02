@@ -7,6 +7,9 @@
 //   h8placer --help
 #include "json.hpp"
 #include <algorithm>
+#include <atomic>
+#include <memory>
+#include <thread>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -485,14 +488,172 @@ struct ClusterSolver {
     }
 };
 
+// Search (January 2027): replaces ClusterSolver::solve. Ideas: arc consistency on every wiring table, a bipartite matching per
+// unit type (all units of a type need different places; weight blocks with one reader are never branched on, the matching places
+// them), conflict weights (dom/wdeg, Boussemart 2004) kept over restarts, last good value first (phase saving), several start
+// values at once. Rounds are limited by conflicts, and the lowest start value that succeeds wins: same question, same answer.
+struct Search {
+    struct Edge { int to, of, ot, tab, id; bool fwd; };
+    const ClusterSolver& C;
+    std::vector<std::vector<Edge>> adj;
+    std::vector<double> cw, hw;                   // conflict weight of a wire / of a variable in a full set of places
+    std::vector<char> leaf;
+    std::vector<std::vector<std::pair<int, int>>> units;   // per type: (variable, offset)
+    std::vector<std::vector<int>> mpos;           // unit -> place (kept as a start for the next matching)
+    std::vector<int> phase, sol;
+    std::vector<char> inq; std::vector<int> que;
+    uint64_t rng; double inc = 1; int64_t conflicts = 0, limit = 0, nodes = 0; bool stop = false;
+    const std::atomic<int>* best = nullptr; int me = 0; std::chrono::steady_clock::time_point end;
+    struct St { std::vector<Bits128> d; std::vector<char> placed; };
+
+    Search(const ClusterSolver& c, uint64_t seed) : C(c), rng(seed * 0x9E3779B97F4A7C15ULL | 1) {
+        int n = C.n_vars, id = 0; adj.resize(n); hw.assign(n, 0); leaf.assign(n, 0); phase.assign(n, -1); inq.assign(n, 0);
+        for (int v = 0; v < n; v++) for (const auto& e : C.adj[v]) if (e.forward) {
+            adj[v].push_back({e.to, e.off_from, e.off_to, e.tab, id, true}); adj[e.to].push_back({v, e.off_to, e.off_from, e.tab, id, false}); id++;
+        }
+        cw.assign(id, 1); units.resize(C.n_types); mpos.resize(C.n_types);
+        for (int v = 0; v < n; v++) for (int o = 0; o < C.var_len[v]; o++) { units[C.var_type[v]].push_back({v, o}); mpos[C.var_type[v]].push_back(-1); }
+        for (int v = 0; v < n; v++) {
+            bool one = !adj[v].empty(); for (const auto& e : adj[v]) one &= e.to == adj[v][0].to;
+            leaf[v] = one && C.var_len[v] == 1 && !C.var_lone[v] && C.lt_succ[v].empty() && C.lt_pred[v].empty();
+        }
+        for (int v = 0; v < n; v++) if (leaf[v] && leaf[adj[v][0].to]) leaf[v] = 0;
+    }
+    uint64_t rnd() { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17; return rng; }
+    void push(int v) { if (!inq[v]) { inq[v] = 1; que.push_back(v); } }
+    bool fail() { for (int v : que) inq[v] = 0; que.clear(); conflicts++; inc *= 1.02; if (inc > 1e100) { for (auto& x : cw) x *= 1e-100; for (auto& x : hw) x *= 1e-100; inc *= 1e-100; } return false; }
+    static Bits128 shl(Bits128 b, int k) { if (!k) return b; if (k >= 64) return {0, b.lo << (k - 64)}; return {b.lo << k, (b.hi << k) | (b.lo >> (64 - k))}; }
+
+    bool occupy(St& s, int v) {                   // v stands on one place: nobody of its type overlaps it
+        s.placed[v] = 1; int p = s.d[v].first(), ty = C.var_type[v]; Bits128 occ = Bits128::run_mask(p, C.var_len[v]), lone = occ; if (C.var_lone[v]) lone.set(p ^ 1);
+        for (int u = 0; u < C.n_vars; u++) {
+            if (u == v || C.var_type[u] != ty) continue;
+            Bits128 bad; for (int o = 0; o < C.var_len[u]; o++) bad = bad | lone.shr(o);
+            if (C.var_lone[u]) { Bits128 x; for (Bits128 t = occ; !t.empty();) { int q = t.first(); t.clr(q); x.set(q ^ 1); } bad = bad | x; }
+            Bits128 nd = s.d[u] & ~bad; if (nd.lo == s.d[u].lo && nd.hi == s.d[u].hi) continue;
+            s.d[u] = nd; if (nd.empty()) { hw[u] += inc; hw[v] += inc; return false; }
+            push(u);
+        }
+        return true;
+    }
+    bool wires(St& s) {
+        for (size_t h = 0; h < que.size(); h++) {
+            int v = que[h]; inq[v] = 0; const Bits128 dv = s.d[v]; int cnt = dv.count();
+            if (cnt == 1 && !s.placed[v] && !occupy(s, v)) { drop(h); return false; }
+            for (const auto& e : adj[v]) {
+                if (s.placed[e.to] && s.placed[v] == 2) continue;
+                const Bits128* T = e.fwd ? C.W.fwd[e.tab] : C.W.rev[e.tab]; Bits128 a;
+                for (Bits128 t = dv; !t.empty();) { int p = t.first(); t.clr(p); a = a | T[p + e.of]; }
+                Bits128 nd = s.d[e.to] & a.shr(e.ot); if (nd.lo == s.d[e.to].lo && nd.hi == s.d[e.to].hi) continue;
+                s.d[e.to] = nd; if (nd.empty()) { cw[e.id] += inc; drop(h); return false; }
+                push(e.to);
+            }
+            if (!C.lt_succ[v].empty()) { Bits128 m = ~Bits128::range_mask(dv.first() + 1); for (int u : C.lt_succ[v]) if (!cut(s, u, m, v)) { drop(h); return false; } }
+            if (!C.lt_pred[v].empty()) { int hi = dv.hi ? 127 - __builtin_clzll(dv.hi) : 63 - __builtin_clzll(dv.lo); Bits128 m = Bits128::range_mask(hi); for (int u : C.lt_pred[v]) if (!cut(s, u, m, v)) { drop(h); return false; } }
+        }
+        que.clear(); return true;
+    }
+    void drop(size_t h) { que.erase(que.begin(), que.begin() + h + 1); }
+    bool cut(St& s, int u, const Bits128& m, int v) {
+        Bits128 nd = s.d[u] & m; if (nd.lo == s.d[u].lo && nd.hi == s.d[u].hi) return true;
+        s.d[u] = nd; if (nd.empty()) { hw[u] += inc; hw[v] += inc; return false; }
+        push(u); return true;
+    }
+    // every unit of a type on a place of its own?  Then: a place that only a closed set of units can use is taken from the others (Hall sets)
+    bool match(St& s, int ty, bool& changed) {
+        auto& U = units[ty]; auto& P = mpos[ty]; int n = int(U.size()); int at[128]; std::fill(at, at + 128, -1); Bits128 D[128];
+        for (int i = 0; i < n; i++) { D[i] = shl(s.d[U[i].first], U[i].second); if (P[i] >= 0 && D[i].test(P[i]) && at[P[i]] < 0) at[P[i]] = i; else P[i] = -1; }
+        Bits128 taken; for (int p = 0; p < 128; p++) if (at[p] >= 0) taken.set(p);
+        for (int i = 0; i < n; i++) if (P[i] < 0) {
+            int from[128], q[128], qh = 0, qt = 0, endp = -1; Bits128 seen; q[qt++] = i;    // breadth first: shortest exchange
+            while (qh < qt && endp < 0) {
+                int u = q[qh++]; Bits128 f = D[u] & ~seen; Bits128 fr = f & ~taken;
+                if (!fr.empty()) { endp = fr.first(); from[endp] = u; break; }
+                while (!f.empty()) { int p = f.first(); f.clr(p); if (at[p] < 0) continue; seen.set(p); from[p] = u; q[qt++] = at[p]; }
+            }
+            if (endp < 0) { for (int k = 0; k < qt; k++) hw[U[q[k]].first] += inc; return false; }
+            taken.set(endp); for (int p = endp;;) { int u = from[p], old = P[u]; P[u] = p; at[p] = u; if (u == i) break; p = old; }
+        }
+        // closed sets: units reachable from a unit that never reach a free place own their places
+        Bits128 open = ~taken & Bits128::range_mask(C.type_size[ty]);      // places from which a free place can be reached backwards
+        Bits128 R = open; std::vector<char> ok(n, 0); bool go = true;
+        while (go) { go = false; for (int i = 0; i < n; i++) if (!ok[i] && !(D[i] & R).empty()) { ok[i] = 1; R.set(P[i]); go = true; } }
+        Bits128 own; for (int i = 0; i < n; i++) if (!ok[i]) own.set(P[i]);   // these places are used up by the units that are not ok
+        if (!own.empty()) for (int i = 0; i < n; i++) if (ok[i]) {
+            Bits128 nd = s.d[U[i].first] & ~own.shr(U[i].second); int v = U[i].first;
+            if (nd.lo != s.d[v].lo || nd.hi != s.d[v].hi) { s.d[v] = nd; if (nd.empty()) { hw[v] += inc; return false; } push(v); changed = true; }
+        }
+        return true;
+    }
+    bool prop(St& s) {
+        for (;;) {
+            if (!wires(s)) return fail();
+            bool ch = false; for (int t = 0; t < C.n_types; t++) if (!match(s, t, ch)) return fail();
+            if (!ch) return true;
+        }
+    }
+    bool dfs(St& s) {
+        nodes++; if (conflicts > limit || ((nodes & 63) == 0 && (std::chrono::steady_clock::now() > end || (best && best->load(std::memory_order_relaxed) < me)))) { stop = true; return false; }
+        int b = -1; double bs = 1e300;
+        for (int v = 0; v < C.n_vars; v++) {
+            if (s.placed[v] || leaf[v]) continue;
+            double w = hw[v]; for (const auto& e : adj[v]) if (!s.placed[e.to]) w += cw[e.id];
+            double x = s.d[v].count() / (w + 1e-9); if (x < bs) { bs = x; b = v; }
+        }
+        if (b < 0) {
+            sol.assign(C.n_vars, -1); for (int v = 0; v < C.n_vars; v++) if (s.placed[v]) sol[v] = s.d[v].first();
+            for (int t = 0; t < C.n_types; t++) for (size_t i = 0; i < units[t].size(); i++) if (sol[units[t][i].first] < 0) sol[units[t][i].first] = mpos[t][i];
+            return true;
+        }
+        for (bool first = true;; first = false) {
+            Bits128 d = s.d[b]; int p = -1;
+            if (phase[b] >= 0 && d.test(phase[b]) && first) p = phase[b]; else { int k = int(rnd() % uint64_t(d.count())); while (k--) d.clr(d.first()); p = d.first(); }
+            St z = s; z.d[b] = Bits128(); z.d[b].set(p); push(b); phase[b] = p;
+            if (prop(z) && dfs(z)) return true;
+            if (stop) return false;
+            s.d[b].clr(p); if (s.d[b].empty()) return false;
+            push(b); if (!prop(s)) return false;
+            if (s.placed[b]) return dfs(s);
+        }
+    }
+    // 1 solved, 0 proven impossible, -1 conflicts used up or stopped
+    int round(int64_t lim) {
+        St s; s.d = C.init_dom; s.placed.assign(C.n_vars, 0); conflicts = 0; limit = lim; stop = false;
+        for (int v = 0; v < C.n_vars; v++) push(v);
+        if (!prop(s)) return 0;
+        if (dfs(s)) return 1;
+        return stop ? -1 : 0;
+    }
+};
+
+bool search(const ClusterSolver& C, int budget_ms, int threads, uint64_t seed, std::vector<int>& pos, std::string& err, bool verbose) {
+    auto t0 = std::chrono::steady_clock::now(), end = t0 + std::chrono::milliseconds(budget_ms); std::vector<std::unique_ptr<Search>> S;
+    for (int i = 0; i < threads; i++) { S.push_back(std::make_unique<Search>(C, seed + 7919u * i)); S[i]->end = end; S[i]->me = i; }
+    int64_t lim = 150;
+    for (int r = 0; std::chrono::steady_clock::now() < end; r++, lim = lim * 3 / 2) {
+        std::atomic<int> best{threads}; std::vector<int> R(threads, -1);
+        auto run = [&](int i) { S[i]->best = &best; R[i] = S[i]->round(lim); if (R[i] >= 0) { int b = best.load(); while (i < b && !best.compare_exchange_weak(b, i)) {} } };
+        std::vector<std::thread> T; for (int i = 1; i < threads; i++) T.emplace_back(run, i); run(0); for (auto& t : T) t.join();
+        for (int i = 0; i < threads; i++) {
+            if (R[i] < 0) continue;
+            if (verbose) { int64_t n = 0; for (auto& s : S) n += s->nodes; std::fprintf(stderr, "round %d start %d %s, %lld nodes, %.1f ms\n", r, i, R[i] ? "placed" : "impossible", (long long)n, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count()); }
+            if (!R[i]) { err = "no legal placement"; return false; }
+            pos.resize(C.n_nodes); for (int k = 0; k < C.n_nodes; k++) pos[k] = S[i]->sol[C.node_var[k]] + C.node_off[k];
+            if (!C.verify(pos)) { err = "internal verify failed"; return false; }
+            err.clear(); return true;
+        }
+    }
+    err = "placement not found in time"; return false;
+}
+
 void print_help(const char* prog) {
     std::printf(
         "h8placer — Pure C++17 bitmask Hailo-8 cluster placement solver.\n\n"
         "USAGE:\n"
-        "  %s WIRING_HAILO8.json [--budget-ms MS] < clusters.json > placements.json\n"
+        "  %s WIRING_HAILO8.json [--budget-ms MS] [--threads N] [-v] < clusters.json > placements.json\n"
         "  %s --help\n\n"
         "Solves Hailo-8 intra-cluster unit placement (MEMORY, SUBCLUSTER, IALIGNER, APU, LAYER,\n"
-        "INPUT, OUTPUT) using 128-bit bitmask forward-checking + MRV + restarts.\n"
+        "INPUT, OUTPUT) arc consistency, matching per unit type, conflict weights, restarts.\n"
         "100%% legality verified against wiring_hailo8.json before output.\n",
         prog, prog);
 }
@@ -504,9 +665,12 @@ int main(int argc, char** argv) {
         print_help(argv[0]);
         return argc < 2 ? 1 : 0;
     }
-    int budget_ms = 150;
+    int budget_ms = 150, threads = 1; bool old = false, verbose = false;
     for (int i = 2; i < argc; i++) {
         if (std::string(argv[i]) == "--budget-ms" && i + 1 < argc) budget_ms = std::atoi(argv[++i]);
+        else if (std::string(argv[i]) == "--threads" && i + 1 < argc) threads = std::max(1, std::atoi(argv[++i]));
+        else if (std::string(argv[i]) == "--old") old = true;
+        else if (std::string(argv[i]) == "-v") verbose = true;
     }
     try {
         WiringTables W;
@@ -534,7 +698,7 @@ int main(int argc, char** argv) {
             ClusterSolver cs(W);
             std::string err;
             std::vector<int> pos;
-            if (!cs.build(q, err) || !cs.solve(budget_ms, seed, pos, err)) {
+            if (!cs.build(q, err) || !(old ? cs.solve(budget_ms, seed, pos, err) : search(cs, budget_ms, threads, seed, pos, err, verbose))) {
                 res[cid] = {{}, err};
                 bad = true;
             } else {

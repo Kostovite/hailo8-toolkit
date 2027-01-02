@@ -93,7 +93,7 @@ $(BUILD)/h8roofline: src/compiler/cpp/h8roofline.cpp $(BUILD)/libowncc.a
 
 $(BUILD)/h8placer: src/compiler/cpp/placer_fast.cpp $(BUILD)/libowncc.a
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) -Isrc/compiler/cpp src/compiler/cpp/placer_fast.cpp $(BUILD)/libowncc.a -o $@ -lz
+	$(CXX) $(CXXFLAGS) -Isrc/compiler/cpp src/compiler/cpp/placer_fast.cpp $(BUILD)/libowncc.a -o $@ -lz -pthread
 
 # 3. Pluggable SIMD kernels (scalar / AVX2 / AVX-512 / ARM NEON)
 $(BUILD)/obj/kernels/%.o: src/runtime/kernels/%.cpp src/runtime/kernels/api.hpp
