@@ -153,7 +153,7 @@ void forward(const Net& net, const FMap& img, Maps& F, Maps* Z, bool all) {
         std::vector<const FMap*> X;
         for (auto& a : x.inp) X.push_back(&F.at(a));
         FMap y;
-        if (x.op == "input") { y = img; grid(img.v, y.v); }
+        if (x.op == "input") { const size_t j = size_t(std::stoi(x.name.substr(5))) - 1; const FMap& a = j ? img.more.at(j - 1) : img; y = FMap(a.n, a.h, a.w, a.c); grid(a.v, y.v); }
         else if (x.op == "conv" || x.op == "dw" || x.op == "ew_add") {
             y = FMap(X[0]->n, x.ho, x.wo, x.o);
             Vec w(y.v.size());

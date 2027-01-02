@@ -281,10 +281,10 @@ struct Quantizer {
                 for (auto& a : x.inp) all = all && wide[a];
                 if (all) wide[x.name] = true;
             }
-        wide[net.input] = false;
+        for (auto& x : net.L) if (x.op == "input") wide[x.name] = false;
         const std::function<Str(Str)> find = [&](Str k) { while (up.count(k) && up[k] != k) k = up[k]; return k; };
         for (auto& x : net.L) one[x.name] = (net.is_output(x.name) && int(o.out) % 2 == 0) || (B.count(x.name) && x.act && !x.act->homog);
-        one[net.input] = true;
+        for (auto& x : net.L) if (x.op == "input") one[x.name] = true;
         for (auto& x : net.L) if (x.op == "attn") for (int j = 0; j < 2; j++) one[x.inp[sz(j)]] = host[x.inp[sz(j)]] = true;
         for (size_t i = N.size(); i-- > 0;) {
             const Layer& x = net.at(N[i]);
@@ -309,7 +309,7 @@ struct Quantizer {
         const i64 top = wide[k] ? 32767 : 255;
         std::vector<Str> S;
         for (auto& x : net.L) if (root[x.name] == r && !MOVE.count(x.op)) S.push_back(x.name);
-        if (std::find(S.begin(), S.end(), net.input) != S.end() && net.input != k) return zp[key] = t[net.input].z * (wide[k] ? 128 : 1);
+        for (auto& a : S) if (net.at(a).op == "input" && a != k) return zp[key] = t[a].z * (wide[k] ? 128 : 1);   // joined inputs have one step and zero point (see run)
         for (auto& a : S) if (net.at(a).plus) return zp[key] = 0;
         if (wide[k]) for (auto& x : net.L) if (root[x.name] == r && !wide[x.name]) return zp[key] = zero(x.name) * 128;
         Vec lo, hi, g;
@@ -1336,24 +1336,31 @@ void Quantizer::attn_layer(const Str& k) {
 }
 
 IntNet Quantizer::run() {
-    const Layer& i = net.at(net.input);
-    {
-        const FMap& f = F[net.input];
-        const double lo = std::min(double(*std::min_element(f.v.begin(), f.v.end())), 0.), hi = std::max(double(*std::max_element(f.v.begin(), f.v.end())), 0.);
+    std::map<Str, std::pair<double, double>> span;   // inputs that are only moved into one tensor share their range
+    for (auto& i : net.L) {
+        if (i.op != "input") continue;
+        const FMap& f = F[i.name];
+        auto& [lo, hi] = span.emplace(root[i.name], std::make_pair(0., 0.)).first->second;
+        lo = std::min(double(*std::min_element(f.v.begin(), f.v.end())), lo), hi = std::max(double(*std::max_element(f.v.begin(), f.v.end())), hi);
+    }
+    for (auto& i : net.L) {
+        if (i.op != "input") continue;
+        const FMap& f = F[i.name];
+        const auto [lo, hi] = span.at(root[i.name]);
         double s = (hi - lo) / 255;
         if (s == 0) s = 1;
         const i64 z = i64(clip(rint2(-lo / s), 0, 255));
         s = std::max(z ? -lo / double(z) : 0., z < 255 ? hi / double(255 - z) : 0.);
         if (s == 0) s = 1;
         Q y;
-        y.name = "input1", y.op = "input_layer", y.h = y.ho = i.h, y.w = y.wo = i.w, y.c = i.c, y.cs = {i.c}, y.o = i.o, y.orig = net.t_in;
+        y.name = i.name, y.op = "input_layer", y.h = y.ho = i.h, y.w = y.wo = i.w, y.c = i.c, y.cs = {i.c}, y.o = i.o, y.orig = net.t_ins.at(size_t(std::stoi(i.name.substr(5))) - 1);
         const double s32 = double(float(s));
         y.P = {{"layer_params/output_scales", arr('f', {1, i.o}, Vec(sz(i.o), s32))}, {"layer_params/output_zero_points", arr('f', {1, i.o}, Vec(sz(i.o), double(z)))}, {"zero_point_out", num(double(z))}};
         q.L.push_back(y);
-        t["input1"] = {Vec(sz(i.o), s), z, false};
+        t[i.name] = {Vec(sz(i.o), s), z, false};
         IMap a(f.n, f.h, f.w, f.c);
         for (size_t j = 0; j < a.v.size(); j++) a.v[j] = int32_t(clip(rint2(double(f.v[j]) / s32 + double(z)), 0, 255));
-        X["input1"] = std::move(a);
+        X[i.name] = std::move(a);
     }
     std::map<Str, int> left;
     for (auto& x : net.L) for (auto& a : x.inp) left[a]++;
@@ -1437,15 +1444,25 @@ double cdb(const FMap& y, const Map<double>& e) {
     return 10 * std::log10(std::max(a, 1e-300) / std::max(b, 1e-300));
 }
 
-Vec score(const Net& net, const IntNet& q, const FMap& img, bool centred) {
-    const Q& i = q.at(q.ends("input_layer")[0]);
+Vec score(const Net& net, const IntNet& q, const FMap& given, bool centred) {
+    const auto starts = q.ends("input_layer");
+    std::vector<IMap> xs;
+    FMap all;
+    for (size_t k = 0; k < starts.size(); k++) {
+    const Q& i = q.at(starts[k]);
+    const FMap& img = k ? given.more.at(k - 1) : given;
     const double s = i.P.at("layer_params/output_scales").v[0], z = i.P.at("layer_params/output_zero_points").v[0];
     IMap x(img.n, img.h, img.w, img.c);
     FMap y(img.n, img.h, img.w, img.c);
     for (size_t j = 0; j < x.v.size(); j++) x.v[j] = int32_t(clip(rint2(double(img.v[j]) / s + z), 0, 255)), y.v[j] = float((x.v[j] - z) * s);
+    xs.push_back(std::move(x));
+    if (k) all.more.push_back(std::move(y)); else all = std::move(y);
+    }
+    std::vector<const IMap*> in;
+    for (auto& x : xs) in.push_back(&x);
     Maps F;
-    forward(net, y, F, nullptr, false);
-    const auto R = build(q).run({&x});
+    forward(net, all, F, nullptr, false);
+    const auto R = build(q).run(in);
     const auto ends = q.ends("output_layer");
     Vec r;
     for (size_t j = 0; j < net.outputs.size(); j++) {
@@ -1462,10 +1479,8 @@ Vec score(const Net& net, const IntNet& q, const FMap& img, bool centred) {
 IntNet choose(const Net& net, const FMap& calib, double target, const Opt& o, const Parts& parts, Bits& used, const Log& log, bool centred, i64 most) {
     FMap fit_ = calib, held = calib;
     if (calib.n > 1) {
-        const i64 n = std::max<i64>(1, calib.n / 4), r = calib.h * calib.w * calib.c;
-        fit_ = FMap(calib.n - n, calib.h, calib.w, calib.c), held = FMap(n, calib.h, calib.w, calib.c);
-        std::copy_n(calib.v.begin(), fit_.v.size(), fit_.v.begin());
-        std::copy_n(calib.v.begin() + (calib.n - n) * r, held.v.size(), held.v.begin());
+        const i64 n = std::max<i64>(1, calib.n / 4);
+        fit_ = some(calib, 0, calib.n - n), held = some(calib, calib.n - n, n);
     }
     std::vector<Str> names;
     for (auto& x : net.L) if (WORK.count(x.op)) names.push_back(x.name);

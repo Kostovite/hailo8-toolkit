@@ -76,6 +76,22 @@ def streams(nets):
             if (i, a) not in fix and pieces(q) * x.ho > 0xffff: raise Unsupported(f"context {i}: tensor {a} has {x.ho} rows of {q} bytes, too many pieces for a stream")
         R.append((I, O))
     return R
+def desc(net, nets, S, i, C, K, ne):
+    """one context for mchef.make: clusters, connections, streams in and out with their shapes and scales"""
+    f = front.scal; n = nets[i]; I, O = S[i]
+    q = lambda x, e: dict(scale=front.steps(x.P["layer_params/" + e + "_scales"]), zp=int(round(f(x.P["layer_params/" + e + "_zero_points"]))), orig=x.orig)
+    ins = []; outs = []
+    for a, k in I.items():
+        x = n.L[a]; ctx = hasattr(x, "ctx"); e = dict(name=x.full if not ctx else f"{net.name}/{a}__to_{i}", stream=k, shape=shp(x, not ctx or x.raw), bytes=2 if x.bits.endswith("a16") else 1, host=not ctx)
+        if ctx: e["peers"] = [(j, S[j][1][a + "__mem"][0]) for j in range(i) if a + "__mem" in S[j][1]]
+        else: e.update(q(x, "output"))
+        ins.append(e)
+    for a, (k, host, conv) in O.items():
+        y = n.L[a]; x = n.L[y.inp[0]]; raw = host or any(getattr(m.L.get(x.name), "raw", False) for m in nets[i + 1:]); e = dict(name=x.full if host else f"{net.name}/{x.name}", stream=k, shape=shp(x, raw), bytes=2 if x.bits.endswith("a16") else 1, host=host, conv=conv)
+        if host: e.update(q(y, "input"), rank=net.outputs.index(a))
+        else: e["peers"] = [(j, S[j][0][x.name]) for j in range(i + 1, len(nets)) if x.name in S[j][0]]
+        outs.append(e)
+    return dict(clusters=K, nets=ne, ins=ins, outs=outs, l4=getattr(C, "l4_portals", []))
 def build(net, nets, out, want={}, mk=None, **kw):
     S = streams(nets); X = []; info = []; f = front.scal; l4_used = set()
     for i, (n, (I, O)) in enumerate(zip(nets, S)):
@@ -83,20 +99,9 @@ def build(net, nets, out, want={}, mk=None, **kw):
         C.net.mc = n.mc; C.l4_used_engs = set(l4_used)
         try: K, ne = C.compile(None, **kw)
         except Unsupported as e: e.args = (f"context {i}: {e}",) + e.args[1:]; e.ctx = i; raise
-        info.append(C.info); q = lambda x, e: dict(scale=front.steps(x.P["layer_params/" + e + "_scales"]), zp=int(round(f(x.P["layer_params/" + e + "_zero_points"]))), orig=x.orig)
-        ins = []; outs = []
-        for a, k in I.items():
-            x = n.L[a]; ctx = hasattr(x, "ctx"); e = dict(name=x.full if not ctx else f"{net.name}/{a}__to_{i}", stream=k, shape=shp(x, not ctx or x.raw), bytes=2 if x.bits.endswith("a16") else 1, host=not ctx)
-            if ctx: e["peers"] = [(j, S[j][1][a + "__mem"][0]) for j in range(i) if a + "__mem" in S[j][1]]
-            else: e.update(q(x, "output"))
-            ins.append(e)
-        for a, (k, host, conv) in O.items():
-            y = n.L[a]; x = n.L[y.inp[0]]; raw = host or any(getattr(m.L.get(x.name), "raw", False) for m in nets[i + 1:]); e = dict(name=x.full if host else f"{net.name}/{x.name}", stream=k, shape=shp(x, raw), bytes=2 if x.bits.endswith("a16") else 1, host=host, conv=conv)
-            if host: e.update(q(y, "input"), rank=net.outputs.index(a))
-            else: e["peers"] = [(j, S[j][0][x.name]) for j in range(i + 1, len(nets)) if x.name in S[j][0]]
-            outs.append(e)
+        info.append(C.info)
         l4_used.update(p["eng"] for p in getattr(C, "l4_portals", []))
-        X.append(dict(clusters=K, nets=ne, ins=ins, outs=outs, l4=getattr(C, "l4_portals", [])))
+        X.append(desc(net, nets, S, i, C, K, ne))
     if os.environ.get("OWN_STAY", "1") == "1": import resident; resident.run(X)
     mchef.make(net.name, X, out); return info
 def given(net, text):

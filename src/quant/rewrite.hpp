@@ -24,6 +24,7 @@ Str pack(const Graph& g);
 void save(const Graph& g, const Str& path);
 
 using Vals = std::map<Str, std::vector<Tn>>;                    // tensor -> its value for every image
+std::vector<Tn> first_images(const Graph& g, const std::vector<Tn>& images, size_t n);  // n images of every input
 Vals values(const Graph& g, const std::vector<Tn>& images);     // knows our own nodes Curve and Move
 Tn moved(const Node& n, const Tn& a);
 Vec interp(const Vec& x, const Vec& xs, const Vec& ys);

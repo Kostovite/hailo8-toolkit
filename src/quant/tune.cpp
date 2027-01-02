@@ -35,10 +35,8 @@ IntNet make(const Net& net, const FMap& img, const Setting& P, const Opt& o, con
 std::vector<Point> tune(const Net& net, const FMap& calib, const Opt& o, bool centred, const Log& log, double enough, int points) {
     FMap fit = calib, held = calib;
     if (calib.n > 1) {
-        const i64 n = std::max<i64>(1, calib.n / 4), r = calib.h * calib.w * calib.c;
-        fit = FMap(calib.n - n, calib.h, calib.w, calib.c), held = FMap(n, calib.h, calib.w, calib.c);
-        std::copy_n(calib.v.begin(), fit.v.size(), fit.v.begin());
-        std::copy_n(calib.v.begin() + (calib.n - n) * r, held.v.size(), held.v.begin());
+        const i64 n = std::max<i64>(1, calib.n / 4);
+        fit = some(calib, 0, calib.n - n), held = some(calib, calib.n - n, n);
     }
     auto errors = [&](const std::vector<Setting>& P) {  // the nets do not depend on each other: one per thread
         Vec e(P.size());

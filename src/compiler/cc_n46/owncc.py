@@ -158,10 +158,14 @@ class C:
             if not s.cons[a]: s.why.append(f"piece {a} is read by nobody (its columns are cut away)")
         s.wthru = {x.inp[1] for x in net.L.values() if x.op in mm.OPS}; s.thru = set(s.wthru); s.l4edges = {}; s.l4_portals = []   # maps used as weights always come through an input port
         s.mc = getattr(net, "mc", None)   # part of a net with several contexts (mc.py): dict(ins={input: stream}, outs={output: (stream, to host?)}); all data in 8-column form
-        if s.mc: s.lag(); return
-        if len(net.inputs) != 1: s.why.append(f"{len(net.inputs)} inputs (one is supported)")
+        s.mi = not s.mc and len(net.inputs) > 1; s.part = bool(s.mc)   # mi: a whole net with several inputs from the PC, every input on a stream of its own, written like a file with one context (RULES 322); part: one context of several
+        if s.part: s.lag(); return
+        if not net.inputs: s.why.append("no input")
+        if s.mi and len(net.inputs) + len(net.outputs) > 16: s.why.append(f"{len(net.inputs)} inputs and {len(net.outputs)} outputs (at most 16 streams together)")
         if len(net.outputs) > 15: s.why.append(f"{len(net.outputs)} outputs (at most 15: the chip has 16 streams per context, inputs and outputs together)")
         if len({net.L[a].inp[0] for a in net.outputs}) != len(net.outputs): s.why.append("one layer feeds two outputs")
+        if s.mi and not s.why:
+            import mc; I, O = mc.streams([net])[0]; s.mc = dict(ins=I, outs=O)
         s.lag()
     def legal2(s, net):
         try: return s.legalize(net)
@@ -768,7 +772,7 @@ class C:
         try:
             with wcol.every() if calc else contextlib.nullcontext(): return s.compile_all(out, *a, **k)
         except Unsupported as e:
-            if s.mc or s.asked or getattr(s, "tries", 0) or a or k: raise
+            if s.part or s.asked or getattr(s, "tries", 0) or a or k: raise
             w, z = wcol.helps(s.net00), cols16.helps(s.net00)   # calculated windows; column strips with and without them
             for f in ([(wcol.every,)] if w and not calc else []) + ([(cols16.on, wcol.every)] if w and z else []) + ([(cols16.on,)] if z else []):
                 try:
@@ -777,21 +781,21 @@ class C:
             raise e
     def compile_all(s, out, *a, plan=None, strict=False, **k):
         """writes the HEF or raises Unsupported (nothing else for a net that is not covered). A net without wishes is planned first (plan.py: form and units of every layer; OWN_PLAN=0 = the plain form). A net that finds no room: big.py (more pieces, several contexts)"""
-        if (plan if plan is not None else os.environ.get("OWN_PLAN", "1") == "1") and not s.want and not a and not k and not s.mc:
+        if (plan if plan is not None else os.environ.get("OWN_PLAN", "1") == "1") and not s.want and not a and not k and not s.part:
             PL = planner()
             i = PL.fast(s.net0, out, s.log, C=type(s))
             if i: return i
         try:
-            if os.environ.get("OWN_BIG") == "2" and not s.mc and not getattr(s, "tries", 0) and not s.want: raise Unsupported("does not fit (not tried, OWN_BIG=2)")
+            if os.environ.get("OWN_BIG") == "2" and not s.part and not getattr(s, "tries", 0) and not s.want: raise Unsupported("does not fit (not tried, OWN_BIG=2)")
             return s.fit(out, *a, strict=strict, **k)
         except Unsupported as e:
             import big
-            if s.mc or getattr(s, "tries", 0) or s.asked or os.environ.get("OWN_BIG") == "0" or not big.ROOM.search(str(e)): raise
+            if s.part or getattr(s, "tries", 0) or s.asked or os.environ.get("OWN_BIG") == "0" or not big.ROOM.search(str(e)): raise
             why = str(e)
         return big.compile(s.net00, out, why, s.log)
     def fit(s, out, *a, strict=False, **k):
         """fit_; when the slowest thing is a buffer whose writer waits for too many readers (RULES 305), again with fewer readers per copy (4 -> 3 -> 2): each reader then has room for a block per row. The faster file stays"""
-        if s.mc or a or not REFINE: return s.fit_(out, *a, strict=strict, **k)
+        if s.part or a or not REFINE: return s.fit_(out, *a, strict=strict, **k)
         cy = lambda z: z["bottleneck"][1]; c = s; q = f"{out}.leaf"; w0 = dict(s.want or {}); tr = getattr(s, "tries", 0); first = None
         def make(w): d = type(s)(s.net0, s.log, w); d.tries = tr; return d
         s.fewfirst = True   # clusters() raises Leaf when streams heavier than a port have many readers
@@ -864,7 +868,7 @@ class C:
             if bad_: s.log(f'  {len(bad_)} groups that cannot share a cluster, e.g.', sorted(bad_[0][0]))
             hin = [y for y in s.L.values() if y.op == "input_layer"]; hv_ = WIDEIN and not s.mc and hin and hasattr(s, 'bottleneck') and max(map(wsteps, hin)) > s.bottleneck[1] * 1.005
             s.nodiv = 0
-            trys = itertools.chain(((dict(part.CAP), q) for q in range(1, PAIRS + 1)) if PAIR and (s.glue or any(str(z).endswith(":join") for z in s.want or ())) and not QUICK and not s.mc and repr(var) not in tried_ and not tried_.add(repr(var)) else (), ((c_, 0) for c_ in (z for c_ in learn(s, part.CAP, dict(part.CAP, SC=52, M=104), dict(part.CAP, L=14, SC=44, M=88, IN=7, OUT=7), dict(part.CAP, L=12, SC=38, M=76, IN=6, OUT=6), dict(part.CAP, L=10, SC=32, M=64, IN=5, OUT=5)) for z in ([dict(c_, HOSTIN=2)] if hv_ else []) + [c_])))
+            trys = itertools.chain(((dict(part.CAP), q) for q in range(1, PAIRS + 1)) if PAIR and (s.glue or any(str(z).endswith(":join") for z in s.want or ())) and not QUICK and not s.part and repr(var) not in tried_ and not tried_.add(repr(var)) else (), ((c_, 0) for c_ in (z for c_ in learn(s, part.CAP, dict(part.CAP, SC=52, M=104), dict(part.CAP, L=14, SC=44, M=88, IN=7, OUT=7), dict(part.CAP, L=12, SC=38, M=76, IN=6, OUT=6), dict(part.CAP, L=10, SC=32, M=64, IN=5, OUT=5)) for z in ([dict(c_, HOSTIN=2)] if hv_ else []) + [c_])))
             for cap, s.pair in trys:
                 try:
                     s.cl = s.clusters(var, mode, cap, bad_)
@@ -933,12 +937,14 @@ class C:
             for a in {s.net.L[o].inp[0] for o in s.net.outputs}:
                 if a in s.L and not any(P["a"] == a and P.get("wide") for P in s.ports) and (w := round(wsteps(s.L[a]) * 1.0262 + 16.5 * s.L[a].ho)) > s.bottleneck[1]: s.bottleneck = a + " (to the PC)", w
         s.info = dict(layers=len(var), clusters=len(N), sc=sum(v[0] for v in var.values()), bottleneck=s.bottleneck, est_fps=round(400e6 / max(1, s.bottleneck[1])))
-        if s.mc:
+        if s.part:
             if os.environ.get("OWN_STAY", "1") == "1": import resident; resident.note(s, K, N, E, PL, mode, var, cl0)
             return K, nets
+        if s.mi: import mc, mchef; I, O = s.mc['ins'], s.mc['outs']; mchef.make(s.net.name, [mc.desc(s.net, [s.net], [(I, O)], 0, s, K, nets)], out)
         i = s.net.L[s.net.inputs[0]]; f = lambda x, e: dict(name=x.full, shape=(x.ho, x.wo, x.o) if e else (x.h, x.w, x.c), scale=front.steps(x.P["layer_params/" + ("output" if e else "input") + "_scales"]), zp=int(round(front.scal(x.P["layer_params/" + ("output" if e else "input") + "_zero_points"]))), orig=x.orig)
         slow_ = sorted(k for k, v_ in st_.items() if v_ > .97 * s.bottleneck[1])
-        hefnew.make(dict(name=s.net.name, inp=f(i, 1), outs=[dict(f(o, 0), bytes=2 if o.bits.endswith("a16") else 1, name=s.net.L[o.inp[0]].full) for o in (s.net.L[a] for a in s.net.outputs)], clusters=K, nets=nets, l4=getattr(s, "l4_portals", [])), out); s.info = dict(layers=len(var), clusters=len(N), sc=sum(v[0] for v in var.values()), bottleneck=s.bottleneck, slow=slow_, est_fps=round(400e6 / max(1, s.bottleneck[1])), t_choose=round(t1 - t0, 1), t_place=round(t2 - t1, 1), t_all=round(time.time() - t0, 1), var={k: (v, mode[k]) for k, v in var.items()}); return s.info
+        if not s.mi: hefnew.make(dict(name=s.net.name, inp=f(i, 1), outs=[dict(f(o, 0), bytes=2 if o.bits.endswith("a16") else 1, name=s.net.L[o.inp[0]].full) for o in (s.net.L[a] for a in s.net.outputs)], clusters=K, nets=nets, l4=getattr(s, "l4_portals", [])), out)
+        s.info = dict(layers=len(var), clusters=len(N), sc=sum(v[0] for v in var.values()), bottleneck=s.bottleneck, slow=slow_, est_fps=round(400e6 / max(1, s.bottleneck[1])), t_choose=round(t1 - t0, 1), t_place=round(t2 - t1, 1), t_all=round(time.time() - t0, 1), var={k: (v, mode[k]) for k, v in var.items()}); return s.info
 def can_compile(har):
     """(True, []) or (False, [reasons])"""
     try:

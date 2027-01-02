@@ -30,6 +30,8 @@ Speed of a network = 400,000,000 / steps of its slowest part. A part is a layer 
 - **Joining layers** never read more than 4 pieces; joined tensors still need the two-port tries and the free cluster search. hyb_s_8 with a plan made by hand: 1,350 before, 8,829 FPS after, exact.
 - **A working file early:** the plain form is written first and is only replaced by a faster file. Stopping the compiler early therefore leaves a correct but slow file.
 
+- **Several inputs from the PC:** every input gets a stream of its own (up to 16 streams, inputs and outputs together) and the file is written like one context of a net with several contexts. Checked on the chip, exact: two to five inputs, also of different sizes, 8 and 16 bit inside, sums, products, joins, a product of two input matrices, a GRU step and attention from three inputs. Limits: inputs need 4 dimensions and arrive as 8-bit values.
+
 ## Refuted
 
 - A left-edge program for pieces of width 3, derived from wider ones: wrong in every column.

@@ -32,6 +32,7 @@ make ORT=/path/to/onnxruntime-linux-x64-1.18.0 WITH_HAILORT=1 USE_CUDA=1 -j inst
 ### Unified CLI (`hailo-h8c`)
 ```bash
 hailo-h8c quant   model.onnx model.har --calib calib.npy
+hailo-h8c quant   model.onnx model.har --calib first.npy,second.npy   # a net with several inputs: one file each, in the order of the ONNX
 hailo-h8c compile model.har  model.hef
 hailo-h8c sim     plan.hve   in.bin out.bin
 hailo-h8c profile model.onnx --cores 16 --batch 4

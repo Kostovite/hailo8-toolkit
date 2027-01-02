@@ -85,9 +85,17 @@ Tn moved(const Node& n, const Tn& a) {
     return o;
 }
 
+std::vector<Tn> first_images(const Graph& g, const std::vector<Tn>& X, size_t n) {
+    const size_t N = X.size() / g.in.size();
+    std::vector<Tn> o;
+    for (size_t j = 0; j < g.in.size(); j++) for (size_t b = 0; b < std::min(n, N); b++) o.push_back(X.at(j * N + b));
+    return o;
+}
+
 Vals values(const Graph& g, const std::vector<Tn>& images) {
     Vals V;
-    V[g.in.at(0).name] = images;
+    const size_t N = images.size() / g.in.size();   // images of input 1, then of input 2 ..
+    for (size_t j = 0; j < g.in.size(); j++) V[g.in[j].name].assign(images.begin() + i64(j * N), images.begin() + i64((j + 1) * N));
     for (size_t i = 0; i < g.nodes.size();) {
         size_t j = i;
         while (j < g.nodes.size() && g.nodes[j].domain != "own") j++;
@@ -101,7 +109,7 @@ Vals values(const Graph& g, const std::vector<Tn>& images) {
             for (auto& t : need) { auto v = V.find(t); if (v == V.end()) throw std::runtime_error("tensor " + t + " has no value"); in.push_back({t, v->second.at(0).d, v->second[0].ty, ""}); }
             for (auto& t : made) out.push_back({t, {}, -1, ""});
             Session s(pack(g, part, in, out, std::min<i64>(g.ir, 9), false));
-            for (size_t b = 0; b < images.size(); b++) {
+            for (size_t b = 0; b < N; b++) {
                 std::vector<std::pair<Str, Tn>> I;
                 for (auto& t : need) I.push_back({t, V[t][b]});
                 for (auto& [k, t] : s.run(I)) V[k].push_back(t);

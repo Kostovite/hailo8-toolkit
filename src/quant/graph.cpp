@@ -934,9 +934,11 @@ void Act::run(const double* x, double* y, i64 n) const {
 Net build(const Str& path) { return build(read_onnx(path)); }
 
 Net build(Model m) {
-    if (m.inputs.size() != 1 || m.inputs[0].dims.size() != 4) throw Unsupported("only nets with one image input (batch, channels, height, width)");
-    const Ints d = m.inputs[0].dims;
-    if (d[1] < 0 || d[2] < 0 || d[3] < 0) throw Unsupported("input with a free size: fix height, width and channels in the ONNX");
+    if (m.inputs.empty()) throw Unsupported("a net without an input");
+    for (auto& i : m.inputs) {
+        if (i.dims.size() != 4) throw Unsupported("input " + i.name + ": only inputs with 4 dimensions (batch, channels, height, width)");
+        if (i.dims[1] < 1 || i.dims[2] < 1 || i.dims[3] < 1) throw Unsupported("input " + i.name + " with a free size: fix height, width and channels in the ONNX");
+    }
     Builder B;
     B.C = std::move(m.init);
     std::map<Str, Str> alias;
@@ -954,7 +956,7 @@ Net build(Model m) {
         } else B.nodes.push_back(&n);
     }
     for (auto& o : m.outputs) B.outs.push_back(real(o.name));
-    B.add("input", m.inputs[0].name, {}, d[2], d[3], d[1], d[2], d[3], d[1]);
+    for (auto& i : m.inputs) { const Ints& d = i.dims; B.add("input", i.name, {}, d[2], d[3], d[1], d[2], d[3], d[1]); }
     for (auto n : B.nodes) if (!n->done) B.node(*n);
     for (auto& x : B.N) {  // a falling function becomes a rising one of the negated input
         auto a = std::dynamic_pointer_cast<Act>(x.act);
@@ -967,6 +969,7 @@ Net build(Model m) {
     r.t_out = B.outs;
     r.input = "input1";
     r.t_in = m.inputs[0].name;
+    for (auto& i : m.inputs) r.t_ins.push_back(i.name);
     for (auto& o : B.outs) { if (!B.made.count(o)) throw Unsupported("output " + o + " is not computed"); r.outputs.push_back(B.made[o]); }
     std::set<Str> seen;
     std::vector<Str> st = r.outputs;
@@ -976,6 +979,7 @@ Net build(Model m) {
         if (!seen.insert(a).second) continue;
         for (auto& i : B.layer(a).inp) st.push_back(i);
     }
+    for (size_t j = 0; j < m.inputs.size(); j++) if (!seen.count("input" + str(i64(j + 1)))) throw Unsupported("input " + m.inputs[j].name + " has no influence on the outputs: remove it from the ONNX");
     for (auto& x : B.N) if (seen.count(x.name)) r.L.push_back(std::move(x));
     for (auto& x : r.L) {  // every layer reads as many channels as its inputs have (a join with a constant, for example, does not)
         if (x.op != "conv" && x.op != "dw" && x.op != "concat") continue;

@@ -100,7 +100,7 @@ struct Low : Build {
     bool full(const Str& x, i64 c, i64 h, i64 w, const Str& y) {   // one place -> a map: product with a map of ones; false = no map of this size at hand
         auto fits = [&](const Str& t) { if (!done.count(t) || !V.count(t)) return false; const Ints d = shape(t); return d.size() == 4 && d[2] == h && d[3] == w; };
         Str t;
-        if (fits(g.in[0].name)) t = g.in[0].name;
+        for (auto& i : g.in) if (t.empty() && fits(i.name)) t = i.name;
         for (auto& n : g.nodes) { if (!t.empty()) break; for (auto& o : n.out) if (fits(o)) { t = o; break; } }
         if (t.empty()) return false;
         op("Mul", {point(t, Mat(c, shape(t)[1]), {1.}), x}, y);
@@ -132,7 +132,8 @@ struct Low : Build {
     }
     void constants() {
         look_();
-        std::set<Str> live{g.in[0].name};
+        std::set<Str> live;
+        for (auto& i : g.in) live.insert(i.name);
         for (auto& n : g.nodes) {
             bool l = false;
             for (auto& t : n.inp) l |= live.count(t) > 0;
@@ -142,9 +143,11 @@ struct Low : Build {
     }
     bool round() {
         look_();
-        std::set<Str> live{g.in[0].name};
+        std::set<Str> live;
+        for (auto& i : g.in) live.insert(i.name);
         const auto hold = products(live);
-        done = {g.in[0].name};
+        done.clear();
+        for (auto& i : g.in) done.insert(i.name);
         Strs prev;
         for (auto& n : g.nodes) {
             done.insert(prev.begin(), prev.end());
@@ -1183,14 +1186,14 @@ Lowered lower(Graph& g, const std::vector<Tn>& X, bool fine, bool every, const F
         }
     } catch (const std::exception& e) { if (every) throw; r.note = Str("views: ") + e.what(); }
     for (int i = 0; i < 12 && s.round(); i++) {}
-    const std::vector<Tn> two(X.begin(), X.begin() + std::min<i64>(2, i64(X.size())));
+    const std::vector<Tn> two = first_images(g, X, 2);
     const Vals a = values(first, two), b = values(g, two);
     static const std::set<Str> steps{"QuantizeLinear", "Sign", "Floor", "Ceil", "Round", "Mod", "Greater", "Less", "GreaterOrEqual", "LessOrEqual", "ThresholdedRelu", "Shrink", "Hardmax", "ArgMax", "ArgMin", "Equal"};
     bool jump = false;
     for (auto& n : first.nodes) jump |= has(steps, n.op);
     for (auto& o : first.out) {   // functions with steps: numbers on the edge of a step may differ, so energy counts; all others: the largest difference
         double e2 = 0, sum = 0, sq = 0, m = 0, top = 0, cnt = 0;
-        for (size_t i = 0; i < two.size(); i++) {
+        for (size_t i = 0; i < two.size() / g.in.size(); i++) {
             const Vec p = a.at(o.name)[i].vec(), q = b.at(o.name)[i].vec();
             if (p.size() != q.size()) throw Different("rewritten model has another output size");
             for (size_t j = 0; j < p.size(); j++) { const double e = std::fabs(p[j] - q[j]); e2 += e * e; m = e > m || std::isnan(e) ? e : m; sum += p[j]; sq += p[j] * p[j]; top = std::max(top, std::fabs(p[j])); cnt++; }

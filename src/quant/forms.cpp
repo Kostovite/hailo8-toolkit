@@ -14,6 +14,7 @@ std::vector<Tn> images(const FMap& x) {
         const float* q = x.at(i * x.h * x.w);
         for (i64 c = 0; c < x.c; c++) for (i64 j = 0; j < x.h * x.w; j++) *p++ = q[j * x.c + c];
     }
+    for (auto& m : x.more) for (auto& t : images(m)) o.push_back(t);   // all images of input 1, then of input 2 ..
     return o;
 }
 

@@ -54,10 +54,9 @@ FMap load_npy(const Str& path, const Layer& in) {  // float32 / float64 / uint8 
     return y;
 }
 
-FMap noise(const Layer& in, i64 n = 8) {  // smooth random images 0 .. 1
+FMap noise(const Layer& in, i64 j, i64 n = 8) {  // smooth random images 0 .. 1; j: start of the random numbers
     FMap y(n, in.h, in.w, in.c);
     Vec v(y.v.size(), 0.);
-    i64 j = 0;
     for (i64 s : {4, 8, 16, 32, 64})
         for (i64 i = 0; i < n; i++) {
             Vec g(size_t(s * s * in.c));
@@ -74,7 +73,7 @@ FMap noise(const Layer& in, i64 n = 8) {  // smooth random images 0 .. 1
 }
 
 const char* HELP = "use: ownquant NET.onnx OUT.har [--calib IMAGES.npy] [--bits 8|16] [--high LAYER,LAYER ..] [--target DB] [--parts N|auto] [--gain DB] [--cap FACTOR] [--plan OUT.hve] [--score IMAGES.npy] [--set option=value ..] [-v]\n"
-    "  --calib  float images as the net gets them, (n, height, width, channels) or (n, channels, height, width); without it smooth random images are used and the ranges are only a guess\n"
+    "  --calib  float images as the net gets them, (n, height, width, channels) or (n, channels, height, width); without it smooth random images are used and the ranges are only a guess. A net with several inputs: one file per input, A.npy,B.npy, in the order of the ONNX\n"
     "  --high   layers with 16 bits, the others have --bits;   --target: 8 bits except the fewest layers that must have 16 to reach DB dB on calibration images left out of the fit\n"
     "  --parts  curves (silu, gelu, ..) as the sum of N tables, or auto: more tables where they pay (--gain dB for twice the work, at most --cap times the work)\n"
     "  --mode   accuracy (default: the most accurate model) | auto | balanced | speed: every layer gets 8 bit, 16 bit or 16 bit with two tables, by measurement.  auto: the cheapest net with --enough dB (45), or within --within dB (1) of the best where that is out of reach; --max-work X: at most X times the 8-bit work\n"
@@ -82,6 +81,20 @@ const char* HELP = "use: ownquant NET.onnx OUT.har [--calib IMAGES.npy] [--bits 
     "  --forms auto | direct | lower | fine | atoms | free: rewrites operators the chip does not have (needs ONNX Runtime); auto: the form with the most dB (measured on --score, else on the calibration images)\n"
     "  --rewritten OUT.onnx: writes the rewritten model;   --only: .. and nothing else;   --others: every other form that worked is written too (OUT.2.har, OUT.2.onnx ..), best first\n"
     "  --most N layers judged one by one with --target (larger nets: in groups);   --centred: the mean of every channel does not count as signal\n";
+FMap images(const Str& files, const std::vector<Layer>& in) {   // one file per input of the net, separated by commas, in the order of the ONNX; no file: random images
+    std::vector<Str> f;
+    std::stringstream s(files);
+    for (Str k; std::getline(s, k, ',');) f.push_back(k);
+    if (!f.empty() && f.size() != in.size()) throw std::runtime_error(str(i64(f.size())) + " files of images, the net has " + str(i64(in.size())) + " inputs (separate the files by commas)");
+    FMap y;
+    for (size_t k = 0; k < in.size(); k++) {
+        FMap a = f.empty() ? noise(in[k], i64(k) * 1000003) : load_npy(f[k], in[k]);
+        if (k && a.n != y.n) throw std::runtime_error(f[k] + ": " + str(a.n) + " images, the first input has " + str(y.n));
+        if (k) y.more.push_back(std::move(a)); else y = std::move(a);
+    }
+    return y;
+}
+
 }  // namespace
 
 
@@ -146,13 +159,17 @@ int main(int n, char** v) {
         const size_t sl = pos[1].rfind('/') + 1;
         const Str name = pos[1].substr(sl, pos[1].rfind('.') == Str::npos || pos[1].rfind('.') < sl ? Str::npos : pos[1].rfind('.') - sl);
         Net net;
-        Layer in;
         if (!forms.empty()) {
             Model m = read_onnx(pos[0]);
-            if (m.inputs.size() != 1 || m.inputs[0].dims.size() != 4 || *std::min_element(m.inputs[0].dims.begin() + 1, m.inputs[0].dims.end()) < 1) throw Unsupported("only nets with one image input (batch, channels, height, width) of a fixed size");
-            const Ints& d = m.inputs[0].dims;
-            in.c = d[1]; in.h = d[2]; in.w = d[3];
-            const FMap x = calib.empty() ? noise(in) : load_npy(calib, in), y = test.empty() ? x : load_npy(test, in);
+            std::vector<Layer> in;
+            for (auto& v : m.inputs) {
+                const Ints& d = v.dims;
+                if (d.size() != 4 || *std::min_element(d.begin() + 1, d.end()) < 1) throw Unsupported("input " + v.name + ": only inputs (batch, channels, height, width) of a fixed size");
+                in.emplace_back();
+                in.back().c = d[1]; in.back().h = d[2]; in.back().w = d[3];
+            }
+            if (in.empty()) throw Unsupported("a net without an input");
+            const FMap x = images(calib, in), y = test.empty() ? x : images(test, in);
             const auto say = [&](const Str& s) { if (talk) std::printf("%s\n", s.c_str()); std::fflush(stdout); };
             if (only) { Graph g = rewritten_as(m, x, forms, bits.all, nullptr); save(g, rewritten); return 0; }
             const auto L = best(m, x, y, bits.all, target, forms, mode, name, o, say);
@@ -173,9 +190,10 @@ int main(int n, char** v) {
         }
         net = build(pos[0]);
         net.name = name;
-        in = net.at(net.input);
+        std::vector<Layer> in;
+        for (auto& l : net.L) if (l.op == "input") in.push_back(l);
         if (calib.empty()) std::fputs("warning: no calibration images, ranges are a guess\n", stderr);
-        const FMap x = calib.empty() ? noise(in) : load_npy(calib, in);
+        const FMap x = images(calib, in);
         if (!high.empty()) {
             const int low = bits.all;
             bits.list = true;
@@ -195,7 +213,7 @@ int main(int n, char** v) {
         save_har(q, pos[1]);
         if (!plan.empty()) build(q).save(plan);
         if (talk) std::printf("%.1f s\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
-        if (!test.empty()) { for (double d : score(net, q, load_npy(test, in), centred)) std::printf("%.2f dB ", d); std::printf("\n"); }
+        if (!test.empty()) { for (double d : score(net, q, images(test, in), centred)) std::printf("%.2f dB ", d); std::printf("\n"); }
     } catch (const Unsupported& e) { std::fprintf(stderr, "not supported: %s\n", e.what()); return 1; }
     catch (const std::exception& e) { std::fprintf(stderr, "error: %s\n", e.what()); return 1; }
 }

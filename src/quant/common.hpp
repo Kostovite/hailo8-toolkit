@@ -41,12 +41,19 @@ struct Nd {  // constant of the ONNX file; every type is held as double
 template <class T> struct Map {  // images x rows x columns x channels
     i64 n = 0, h = 0, w = 0, c = 0;
     std::vector<T> v;
+    std::vector<Map> more;  // images of the second, third .. input of the net
     Map() = default;
     Map(i64 n_, i64 h_, i64 w_, i64 c_) : n(n_), h(h_), w(w_), c(c_), v(size_t(n_ * h_ * w_ * c_)) {}
     i64 px() const { return n * h * w; }
     T* at(i64 p) { return v.data() + p * c; }
     const T* at(i64 p) const { return v.data() + p * c; }
 };
+template <class T> Map<T> some(const Map<T>& a, i64 from, i64 n) {  // n images, of every input
+    Map<T> y(n, a.h, a.w, a.c);
+    std::copy_n(a.v.begin() + from * a.h * a.w * a.c, y.v.size(), y.v.begin());
+    for (auto& m : a.more) y.more.push_back(some(m, from, n));
+    return y;
+}
 using FMap = Map<float>;
 using IMap = Map<int32_t>;
 

@@ -64,7 +64,7 @@ struct Layer {
 
 struct Net {
     std::vector<Layer> L;  // in order
-    std::vector<Str> outputs, t_out;
+    std::vector<Str> outputs, t_out, t_ins;  // t_ins: names of all inputs in the ONNX; their layers are input1, input2 ..
     Str input, t_in, name = "net";
     Layer* find(const Str& k) { for (auto& x : L) if (x.name == k) return &x; return nullptr; }
     const Layer* find(const Str& k) const { for (auto& x : L) if (x.name == k) return &x; return nullptr; }

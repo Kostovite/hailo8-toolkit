@@ -117,11 +117,11 @@ $(BUILD)/obj/quant/quant_gpu.o: src/quant/quant_gpu.cu src/quant/quant_gpu.hpp
 	$(NVCC) -O3 -Xptxas -O3 -std=c++17 -gencode arch=compute_$(subst sm_,,$(CUDA_ARCH)),code=$(CUDA_ARCH) -w -c $< -o $@
 
 # 4. C++17 ONNX rewriter + quantizer (requires ORT=/path/to/onnxruntime)
-$(BUILD)/obj/quant/%.o: src/quant/%.cpp
+$(BUILD)/obj/quant/%.o: src/quant/%.cpp $(wildcard src/quant/*.hpp) src/engine/engine.hpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(OPENMP) $(QUANT_CUDA_FLAGS) -Isrc/engine -isystem $(ORT)/include -DOQ_ORT_LIB=\"$(abspath $(ORT))/lib/libonnxruntime.so.1.18.0\" -c $< -o $@
 
-$(BUILD)/obj/quant/num.o: src/quant/num.cpp
+$(BUILD)/obj/quant/num.o: src/quant/num.cpp $(wildcard src/quant/*.hpp)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -ffp-contract=fast $(OPENMP) -Isrc/engine -isystem $(ORT)/include -c $< -o $@
 

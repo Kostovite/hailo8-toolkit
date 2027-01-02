@@ -47,7 +47,7 @@ struct Simple : Build {
         init = g.init;
         for (auto& n : g.nodes) use.insert(n.inp.begin(), n.inp.end());
         for (auto& o : g.out) use.insert(o.name);
-        for (auto& [k, v] : values(g, {X.at(0)})) S[k] = v[0].d;
+        for (auto& [k, v] : values(g, first_images(g, X, 1))) S[k] = v[0].d;
         for (auto& n : g.nodes) if (n.op == "Constant" && n.get("value")) init.emplace(n.out[0], std::make_shared<Nd>(n.get("value")->t));
     }
     const Nd* con(const Str& t) const { auto q = init.find(t); return t.empty() || q == init.end() ? nullptr : q->second.get(); }
