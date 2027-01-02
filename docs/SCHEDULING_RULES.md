@@ -25,11 +25,11 @@ Compare files with `hailortcli run FILE -m hw_only`. In the default streaming mo
 
 ## Results
 
-One chip, same network and same quantization, output bytes identical to those of the vendor's file (0 differ), `hw_only` mode. Small synthetic test networks, compiled automatically unless noted.
+One chip, same network and same quantization, output bytes identical to those of the vendor's file (0 differ), `hw_only` mode. Small synthetic test networks, compiled automatically unless noted. The division into clusters is a search with time limits: res_t_8 came out as 11,417 in one automatic build and 10,269 in another.
 
 | Network | Vendor's compiler, FPS | This compiler, FPS |
 |---|---|---|
-| res_t_8 | 9,227 | 11,418 |
+| res_t_8 | 9,227 | 10,269 to 11,417 |
 | xf_t_8 | 9,194 | 9,950 |
 | invres_s_8 | 5,182 | 5,211 |
 
