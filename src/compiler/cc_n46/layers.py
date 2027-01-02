@@ -76,7 +76,7 @@ def variants(x):
         for n in range(1, 9):
             for G in range(1, 10 if x.k == 1 else 9):
                 if G > 1 and n * G >= up(x.o, 8) + n: continue
-                if getattr(x, "tr", 0) and n > 1 and (not mm.MMN or n * G != up(x.o, 8)): continue
+                if getattr(x, "tr", 0) and n > 1 and (not mm.MMN or not mm.ANY and n != 4 or n * G != up(x.o, 8)): continue
                 if wbytes(x, n, G) > 0x4000 + MAXB * 0x8000 or getattr(x, "tr", 0) and up(x.o, 8) % G: continue
                 for od in ("r1",) if x.k == 1 else ("r1", "col", "mid") if x.s == 2 else ("r1", "col"):
                     if od == "col" and G * up(up(x.o, 8), n * G) * (2 * up(x.w, 8) + 1) > 124: continue   # partial sums of a strip row must fit (2048 words)

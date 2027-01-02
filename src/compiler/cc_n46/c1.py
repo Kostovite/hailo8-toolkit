@@ -40,15 +40,24 @@ def _store(U, G, n):
         return lpn(U * G, (DOT,)) + (OUT,)
     return lpn(n, lpn(U * G - 1, (DOT,)) + (OUT,)) + (OUTB,)
 
-def tree8(h, w, c, G, R, n, fu=False):
+def feeds(f, x):
+    """second input fed f times (elementwise_addition/feed_repeat): f - 2 open steps and one closing step; f = 2 has the open step alone (law of gp81.second). Until 2 January 2027 this was the fixed sequence of f = 4: every other count gave a residual of the wrong strength without a message (RULES 303)"""
+    a, b = r(0, 0, 0x80000800 | x, 0xa80a), r(0, 0, x, 0xa00a)
+    return (DOT, a) if f == 2 else (DOT,) + lpn(f - 2, (a,)) + (b,)
+def rep2(x):
+    import numpy as np
+    return int(np.asarray(x.P.get("elementwise_addition/feed_repeat", 1)).reshape(-1)[0])
+
+def tree8(h, w, c, G, R, n, fu=0):
+    """fu = 0: one input; else the feed repeats of the second input"""
     V = up(w, 8)
     load = lpn(G, (DOT, Z, XL, LD)) + (DOT,)
     mac = _mac(c, G)
     if fu:
         if n == 1:
-            add = lpn(8 * G, (DOT,) + lpn(2, (r(0, 0, 0x80000800, 0xa80a),)) + (r(0, 0, 0, 0xa00a),)) + lpn(8 * G, (r(0, 0x88000, 0, 0xa02b),)) + (OUT,)
+            add = lpn(8 * G, feeds(fu, 0)) + lpn(8 * G, (r(0, 0x88000, 0, 0xa02b),)) + (OUT,)
         else:
-            add = lpn(n, lpn(8 * G, (DOT,) + lpn(2, (r(0, 0, 0x90000800, 0xa80a),)) + (r(0, 0, 0x10000000, 0xa00a),)) + (r(0, 0x88000, 0x10000000, 0xa02b),)) + (r(0, 0x40, 0x10000000, 0),) + _store(8, G, n)
+            add = lpn(n, lpn(8 * G, feeds(fu, 0x10000000)) + (r(0, 0x88000, 0x10000000, 0xa02b),)) + (r(0, 0x40, 0x10000000, 0),) + _store(8, G, n)
         rnd = load + mac + add
     else:
         rnd = load + mac + _store(8, G, n)
@@ -97,6 +106,7 @@ def mine(x, I, O, n, v):
     if os.environ.get("OWN_C1", "1") == "0": return False
     if x.op != "conv" or x.k != 1 or x.kw != 1 or x.s != 1 or x.sw != 1: return False
     if len(x.inp) not in (1, 2) or (len(x.inp) == 2 and x.bits != "a8_w8_a8"): return False
+    if len(x.inp) == 2 and (rep2(x) < 2 or x.o % 8): return False   # fed once, or a partial last group: other step words (gp81.py)
     if getattr(x, "sd", None) or getattr(x, "tr", 0) or getattr(x, "g", None): return False
     if x.bits not in ("a8_w8_a8", "a16_w16_a16") or v[0] != "r1" or v[2] != 0: return False
     if any(b["p"] for b in I + O) or any(b.get("host") for b in I): return False
@@ -106,7 +116,7 @@ def ready(x, I, O, n, v):
     wide = x.bits == "a16_w16_a16"
     U = 4 if wide else 8
     G = v[1]; R = up(up(x.o, U), n * G)
-    t = tree16(x.h, x.w, x.c, G, R, n, c16.reps(x)) if wide else tree8(x.h, x.w, x.c, G, R, n, fu=(len(I) == 2))
+    t = tree16(x.h, x.w, x.c, G, R, n, c16.reps(x)) if wide else tree8(x.h, x.w, x.c, G, R, n, fu=rep2(x) if len(I) == 2 else 0)
     T = tables(x, I, O, n, G, R, wide); L = kcol.lists(T)
     if 0x9000 in T:
         L[0x9000] = [T[0x9000].get(j, 0) for j in range(len(L[0x8000]))]; L[0x9000][0] = None

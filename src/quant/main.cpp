@@ -83,7 +83,11 @@ const char* HELP = "use: ownquant NET.onnx OUT.har [--calib IMAGES.npy] [--bits 
     "  --most N layers judged one by one with --target (larger nets: in groups);   --centred: the mean of every channel does not count as signal\n";
 }  // namespace
 
+
+#include <malloc.h>
 int main(int n, char** v) {
+    mallopt(M_MMAP_MAX, 0), mallopt(M_TRIM_THRESHOLD, 1 << 30), mallopt(M_TOP_PAD, 64 << 20);  // keep freed memory: new pages for every layer cost more than the work
+
 #ifdef __GLIBC__
     mallopt(M_MMAP_THRESHOLD, 1 << 30), mallopt(M_TRIM_THRESHOLD, 2000000000);  // large buffers are used again instead of being given back and cleared by the system every time
 #endif
@@ -97,7 +101,7 @@ int main(int n, char** v) {
     Str mode;
     bool talk = false, centred = false, only = false, others = false;
     Str forms, rewritten;
-    const std::map<Str, double Opt::*> F{{"pos", &Opt::pos}, {"room", &Opt::room}, {"wide", &Opt::wide}, {"floor", &Opt::floor}, {"clip", &Opt::clip}, {"wclip", &Opt::wclip}, {"perch", &Opt::perch}, {"refit", &Opt::refit}, {"ridge", &Opt::ridge}, {"second", &Opt::second}, {"maxd", &Opt::maxd}, {"biasfix", &Opt::biasfix}, {"shrink", &Opt::shrink}, {"levels", &Opt::levels}, {"gains", &Opt::gains}, {"small16", &Opt::small16}};
+    const std::map<Str, double Opt::*> F{{"out", &Opt::out}, {"pos", &Opt::pos}, {"room", &Opt::room}, {"wide", &Opt::wide}, {"floor", &Opt::floor}, {"clip", &Opt::clip}, {"wclip", &Opt::wclip}, {"perch", &Opt::perch}, {"refit", &Opt::refit}, {"ridge", &Opt::ridge}, {"second", &Opt::second}, {"maxd", &Opt::maxd}, {"biasfix", &Opt::biasfix}, {"shrink", &Opt::shrink}, {"levels", &Opt::levels}, {"gains", &Opt::gains}, {"small16", &Opt::small16}};
     try {
         for (int i = 1; i < n; i++) {
             const Str a = v[i];
@@ -128,7 +132,7 @@ int main(int n, char** v) {
             else pos.push_back(a);
         }
         if (pos.size() != 2) { std::fputs(HELP, stderr); return 2; }
-        if (!std::getenv("OMP_NUM_THREADS")) omp_set_num_threads(std::min(mode.empty() && !target ? 8 : 24, omp_get_max_threads()));  // one net: more threads only wait for each other
+        if (!std::getenv("OMP_NUM_THREADS")) omp_set_num_threads(std::min(mode.empty() && !target ? 12 : 24, omp_get_max_threads()));  // one net: more threads only wait for each other (measured: 12 fastest)
         const auto t0 = std::chrono::steady_clock::now();
         const Log log = talk ? Log([](const Str& s) { std::printf("%s\n", s.c_str()); std::fflush(stdout); }) : Log();
         WIDE = bits.all == 16;

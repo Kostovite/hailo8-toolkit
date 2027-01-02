@@ -6,6 +6,9 @@ class L_:
     def __init__(_o, **k): _o.__dict__.update(k)
     def __repr__(s): return f"{s.name}:{s.op}{s.k}s{s.s} {s.h}x{s.w}x{s.c}->{s.ho}x{s.wo}x{s.o}"
 def scal(v): return float(np.asarray(v).reshape(-1)[0])
+def steps(v):
+    """steps of a host tensor: one number, or a list when the channels have different ones (the host turns every channel back with its own)"""
+    v = np.asarray(v, np.float32).reshape(-1); return float(v[0]) if (v == v[0]).all() else [float(x) for x in v]
 def pm8(x): q = x.qp.get("precision_mode", "a8_w8_a8"); return "a8_w8_a8" if q in ("a8_w8", "a8_w4_a8") else q
 def load(har):
     t = tarfile.open(har); n = next(x for x in t.getnames() if x.endswith(".hn") and "native" not in x and ".fp." not in x); J = json.loads(t.extractfile(n).read()); P = num.loadpar(har); N = collections.OrderedDict(); why = []

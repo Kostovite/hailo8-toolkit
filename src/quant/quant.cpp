@@ -1,3 +1,4 @@
+#include <memory>
 #include "quant.hpp"
 #include <chrono>
 #include <cstdlib>
@@ -270,6 +271,7 @@ struct Quantizer {
         for (size_t i = N.size(); i-- > 0;) {
             const Layer& x = net.at(N[i]);
             bool w = (B.count(x.name) && B[x.name] == 16) || mul16(x);
+            if (o.out >= 2 && net.is_output(x.name) && x.op != "input") w = true;
             for (auto* y : net.readers(x.name)) w = w || mul16(*y) || (!NARROW.count(y->op) && (MOVE.count(y->op) || y->op == "gap" ? wide[y->name] : B.count(y->name) && B[y->name] == 16));
             wide[x.name] = x.op == "omove" || (x.op == "gap" && o.small16 && x.pack == 16) || ((!NARROW.count(x.op) || mul16(x)) && !far(x) && w);
         }
@@ -281,7 +283,7 @@ struct Quantizer {
             }
         wide[net.input] = false;
         const std::function<Str(Str)> find = [&](Str k) { while (up.count(k) && up[k] != k) k = up[k]; return k; };
-        for (auto& x : net.L) one[x.name] = net.is_output(x.name) || (B.count(x.name) && x.act && !x.act->homog);
+        for (auto& x : net.L) one[x.name] = (net.is_output(x.name) && int(o.out) % 2 == 0) || (B.count(x.name) && x.act && !x.act->homog);
         one[net.input] = true;
         for (auto& x : net.L) if (x.op == "attn") for (int j = 0; j < 2; j++) one[x.inp[sz(j)]] = host[x.inp[sz(j)]] = true;
         for (size_t i = N.size(); i-- > 0;) {
@@ -527,23 +529,32 @@ struct Quantizer {
         return y;
     }
 
+    typedef std::vector<Mat> Covs;  // one covariance per group: fitting makes them, rounding uses them again
     struct Group { Mat D, w, C; i64 h; };  // inputs without mean, weights, covariance
-    static Group group(const Layer& x, const Mat& tp, const Vec& W, i64 h, i64 cg) {
+    static Group group(const Layer& x, const Mat& tp, const Vec& W, i64 h, i64 cg, Mat* known = nullptr) {
         const i64 kk = x.k * x.k, ci = x.ci;
-        Group r{Mat(tp.r, kk * ci), Mat(kk * ci, cg), {}, h};
-        Vec m(sz(kk * ci), 0.);
-        for (i64 i = 0; i < tp.r; i++) for (i64 a = 0; a < kk; a++) for (i64 j = 0; j < ci; j++) { const double v = tp[i][a * x.c + h * ci + j]; r.D[i][a * ci + j] = v; m[sz(a * ci + j)] += v; }
-        r.C = tmul(r.D, r.D, true);  // codes are integers: every sum is exact
-        for (i64 i = 0; i < r.C.r; i++) for (i64 j = 0; j < r.C.c; j++) r.C[i][j] = (double(tp.r) * r.C[i][j] - m[sz(i)] * m[sz(j)]) / (double(tp.r) * double(tp.r));
-        for (i64 i = 0; i < tp.r; i++) for (i64 j = 0; j < r.D.c; j++) r.D[i][j] -= m[sz(j)] / double(tp.r);
+        Group r{Mat(known ? 0 : tp.r, kk * ci), Mat(kk * ci, cg), {}, h};
         for (i64 i = 0; i < kk * ci; i++) for (i64 c = 0; c < cg; c++) r.w[i][c] = W[sz(i * x.o + h * cg + c)];
+        if (known) { r.C = std::move(*known); return r; }
+        Vec m(sz(kk * ci), 0.);
+        double* ms = m.data();
+        const i64 dd = kk * ci;
+#pragma omp parallel for schedule(static) reduction(+ : ms[:dd]) if (dd > 256)
+        for (i64 i = 0; i < tp.r; i++) for (i64 a = 0; a < kk; a++) for (i64 j = 0; j < ci; j++) { const double v = tp[i][a * x.c + h * ci + j]; r.D[i][a * ci + j] = v; ms[a * ci + j] += v; }  // whole numbers: exact in any order
+        r.C = tmul(r.D, r.D, true);  // codes are integers: every sum is exact
+#pragma omp parallel for schedule(static) if (r.C.r > 256)
+        for (i64 i = 0; i < r.C.r; i++) for (i64 j = 0; j < r.C.c; j++) r.C[i][j] = (double(tp.r) * r.C[i][j] - m[sz(i)] * m[sz(j)]) / (double(tp.r) * double(tp.r));
+#pragma omp parallel for schedule(static) if (r.C.r > 256)
+        for (i64 i = 0; i < tp.r; i++) for (i64 j = 0; j < r.D.c; j++) r.D[i][j] -= m[sz(j)] / double(tp.r);
         return r;
     }
 
-    void fit_weights(const Layer& x, const Mat& tp, const Mat& target, Vec& W, i64 grp, i64 cg) const {
+    void fit_weights(const Layer& x, const Mat& tp, const Mat& target, Vec& W, i64 grp, i64 cg, Covs& cov) const {
+        cov.resize(sz(grp));
 #pragma omp parallel for schedule(dynamic, 1) if (grp > 4)
         for (i64 h = 0; h < grp; h++) {
             Group g = group(x, tp, W, h, cg);
+            cov[sz(h)] = g.C;
             const i64 n = tp.r, d = g.w.r;
             Mat y(n, cg);
             Vec m(sz(cg), 0.);
@@ -561,18 +572,19 @@ struct Quantizer {
         }
     }
 
-    Vec round_weights(const Layer& x, const Mat& tp, const Vec& W, double wt, i64 grp, i64 cg) const {
+    Vec round_weights(const Layer& x, const Mat& tp, const Vec& W, double wt, i64 grp, i64 cg, Covs& cov) const {
         Vec out(W.size());
         for (size_t i = 0; i < W.size(); i++) out[i] = clip(rint2(W[i]), -wt, wt);
         if (!o.second || double(x.k * x.k * x.ci) > o.maxd || wt > 127) return out;
 #pragma omp parallel for schedule(dynamic, 1) if (grp > 4)
         for (i64 h = 0; h < grp; h++) {
-            const Group g = group(x, tp, W, h, cg);
+            const Group g = group(x, tp, W, h, cg, cov.empty() ? nullptr : &cov[sz(h)]);
             const i64 d = g.w.r;
             const Mat r = refine(g.w, g.C, wt, .01 + .2 * double(d) / double(tp.r));
             Mat e(d, 2 * cg);  // differences of both ways to round
             for (i64 i = 0; i < d; i++) for (i64 c = 0; c < cg; c++) e[i][c] = r[i][c] - g.w[i][c], e[i][cg + c] = out[sz(i * x.o + h * cg + c)] - g.w[i][c];
             const Mat f = mul(g.C, e);
+#pragma omp parallel for schedule(static) if (cg > 16)
             for (i64 c = 0; c < cg; c++) {
                 double a = 0, b = 0;
                 for (i64 i = 0; i < d; i++) a += e[i][c] * f[i][c], b += e[i][cg + c] * f[i][cg + c];
@@ -585,6 +597,7 @@ struct Quantizer {
     // weighted mean of the errors, reduced by the share that chance explains
     Vec believe(const Mat& r, const Mat* w) const {
         Vec o_(sz(r.c));
+#pragma omp parallel for schedule(static)
         for (i64 c = 0; c < r.c; c++) {
             double n = 0, m = 0, v = 0, w2 = 0;
             for (i64 i = 0; i < r.r; i++) { const double a = w ? (*w)[i][c] : 1; n += a, m += r[i][c] * a, w2 += a * a; }
@@ -620,14 +633,25 @@ struct Quantizer {
             for (size_t j = 0; j < var.size(); j++) var[j] = var[j] / double(tp.r) + 1e-9, msq[j] /= double(tp.r);
         }
         auto tap = [&](i64 a, i64 i, i64 j) { return sz(a * x.c + j / cg * ci + i); };
+        Covs cov;
         if (o.refit && !w16 && double(kk * ci) <= o.maxd) {
             Mat y = ztrue;
             for (i64 i = 0; i < y.r; i++) for (i64 j = 0; j < c; j++) y[i][j] -= x.b[sz(j)];
-            fit_weights(x, tp, y, W, grp, cg);
+            fit_weights(x, tp, y, W, grp, cg, cov);
         }
         const double wt = w16 ? 16383 : 127, lim = w16 ? 2147483648. : 32768.;
         Vec amax(sz(c), 0.), wmax(sz(c), 0.), sum(sz(c), 0.), base(sz(c)), nz(sz(c), 0.);
-        for (i64 p = 0; p < Z[k].px(); p++) for (i64 j = 0; j < c; j++) amax[sz(j)] = std::max(amax[sz(j)], std::fabs(double(Z[k].at(p)[j])));
+        {
+            const FMap& zk = Z[k];
+#pragma omp parallel
+            {
+                Vec m(sz(c), 0.);
+#pragma omp for schedule(static)
+                for (i64 p = 0; p < zk.px(); p++) { const float* v = zk.at(p); for (i64 j = 0; j < c; j++) m[sz(j)] = std::max(m[sz(j)], std::fabs(double(v[j]))); }
+#pragma omp critical
+                for (i64 j = 0; j < c; j++) amax[sz(j)] = std::max(amax[sz(j)], m[sz(j)]);
+            }
+        }
         for (i64 i = 0; i < kk * ci; i++) for (i64 j = 0; j < c; j++) { const double v = W[sz(i * c + j)]; wmax[sz(j)] = std::max(wmax[sz(j)], std::fabs(v)), sum[sz(j)] += v; }
         for (size_t j = 0; j < base.size(); j++) base[j] = std::max(std::max(amax[j] * o.room, std::fabs(x.b[j] - double(ti.z) * sum[j]) * 1.1) / lim, 1e-12);
         const bool homog = !x.act || x.act->homog, single = one[k] || !homog || !o.perch;
@@ -697,7 +721,7 @@ struct Quantizer {
         Vec sw(A);
         for (auto& v : sw) v /= double(1 << s);
         for (size_t i = 0; i < W.size(); i++) W[i] /= sw[i % sz(c)];
-        const Vec Wq = round_weights(x, tp, W, wt, grp, cg);
+        const Vec Wq = round_weights(x, tp, W, wt, grp, cg, cov);
         // ---- bias from the measured sums
         const double kz = w16 ? 16384 : 0;
         Q y;
@@ -715,6 +739,36 @@ struct Quantizer {
             const int64_t m_sh = s > 0 ? ((int64_t(1) << s) - 1) : 0;
             std::vector<int32_t> Wq_i(Wq.size());
             for (size_t i = 0; i < Wq.size(); i++) Wq_i[i] = int32_t(lrint2(Wq[i]));
+            double big = 1;
+            for (i64 e = 0; e < tp.r; e++) for (i64 j = 0; j < tp.c; j++) big = std::max(big, std::fabs(tp[e][j] + double(ti.z)));
+            if (!w16 && s > 0 && (big * wt + double(h_sh)) * double(kk * ci) < 2147483647.) {  // all sums fit into 32 bits: one input times a whole row of weights
+                const int32_t hs = int32_t(h_sh), ms = int32_t(m_sh);
+#pragma omp parallel
+                {
+                    std::vector<int32_t> sum(sz(c));
+#pragma omp for schedule(dynamic, 32)
+                    for (i64 e = 0; e < tp.r; e++) {
+                        std::fill(sum.begin(), sum.end(), 0);
+                        for (i64 a = 0; a < kk; a++) for (i64 i = 0; i < ci; i++) {
+                            const int32_t* w = Wq_i.data() + (a * ci + i) * c;
+                            const double* ta = tp[e] + a * x.c + i;
+                            int32_t* S = sum.data();
+                            if (cg == 1) {
+#pragma omp simd
+                                for (i64 j = 0; j < c; j++) { const int32_t p = (int32_t(ta[j * ci]) + int32_t(ti.z)) * w[j], q_ = (p + hs) >> s; S[j] += q_ - ((q_ & 1) & int32_t((p & ms) == hs)); }
+                                continue;
+                            }
+                            for (i64 h = 0; h < grp; h++) {
+                                const int32_t v = int32_t(ta[h * ci]) + int32_t(ti.z);
+                                if (!v) continue;
+#pragma omp simd
+                                for (i64 j = h * cg; j < h * cg + cg; j++) { const int32_t p = v * w[j], q_ = (p + hs) >> s; S[j] += q_ - ((q_ & 1) & int32_t((p & ms) == hs)); }
+                            }
+                        }
+                        for (i64 j = 0; j < c; j++) acc[e][j] = wrap(double(sum[sz(j)]), wbits);
+                    }
+                }
+            } else
 #pragma omp parallel for schedule(static)
             for (i64 e = 0; e < tp.r; e++) {
                 const double* trow = tp[e];
@@ -1316,6 +1370,7 @@ IntNet Quantizer::run() {
             const FMap& y = F[k];
             const Form& f = t[k];
             double e = 0, p = 0;
+#pragma omp parallel for schedule(static) reduction(+ : e, p)
             for (i64 r = 0; r < y.px(); r++) for (i64 c = 0; c < y.c; c++) { const double v = y.at(r)[c], d = double(X[k].at(r)[c] - f.z) * f.s[sz(c)] - v; e += d * d, p += v * v; }
             char b[160];
             std::snprintf(b, sizeof b, "%-14s %s %6.1f dB", k.c_str(), q.at(k).bits.c_str(), 10 * std::log10(std::max(p / double(y.v.size()), 1e-30) / std::max(e / double(y.v.size()), 1e-30)));

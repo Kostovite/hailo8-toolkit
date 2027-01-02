@@ -83,7 +83,7 @@ def build(net, nets, out, want={}, mk=None, **kw):
         C.net.mc = n.mc; C.l4_used_engs = set(l4_used)
         try: K, ne = C.compile(None, **kw)
         except Unsupported as e: e.args = (f"context {i}: {e}",) + e.args[1:]; e.ctx = i; raise
-        info.append(C.info); q = lambda x, e: dict(scale=f(x.P["layer_params/" + e + "_scales"]), zp=int(round(f(x.P["layer_params/" + e + "_zero_points"]))), orig=x.orig)
+        info.append(C.info); q = lambda x, e: dict(scale=front.steps(x.P["layer_params/" + e + "_scales"]), zp=int(round(f(x.P["layer_params/" + e + "_zero_points"]))), orig=x.orig)
         ins = []; outs = []
         for a, k in I.items():
             x = n.L[a]; ctx = hasattr(x, "ctx"); e = dict(name=x.full if not ctx else f"{net.name}/{a}__to_{i}", stream=k, shape=shp(x, not ctx or x.raw), bytes=2 if x.bits.endswith("a16") else 1, host=not ctx)

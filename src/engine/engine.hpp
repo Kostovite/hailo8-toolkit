@@ -27,6 +27,7 @@ struct Plan {
     static Plan load(const std::string& path);
     // one sample; in / out in the order of the ports
     std::vector<std::vector<int32_t>> run(const std::vector<const int32_t*>& in) const;
+    std::vector<std::vector<int32_t>> run(std::vector<std::vector<int32_t>>&& in) const;  // takes the inputs over, without a copy
 };
 
 }  // namespace hve

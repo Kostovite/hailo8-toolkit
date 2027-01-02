@@ -5,6 +5,8 @@
 #endif
 
 #include <algorithm>
+#include <memory>
+#include <omp.h>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -54,6 +56,12 @@ inline int64_t shifter(int64_t x, int s, int keep, bool sign) {
 Lossy lossy(const std::vector<int64_t>& p, size_t i) { return {int(p.at(i)), p.at(i + 1) != 0, p.at(i + 2) != 0, false}; }
 
 using Buf = std::vector<int32_t>;
+template <class T> struct Raw {  // memory that is not set to 0 first: the threads that fill it touch it first
+    std::unique_ptr<T[]> p;
+    explicit Raw(size_t n) : p(new T[n]) {}
+    T& operator[](size_t i) { return p[i]; }
+    const T* data() const { return p.get(); }
+};
 
 // The sums of a convolution with narrow products.  N: type of one product (|x| * |m| + half fits), A: type of the whole sum.
 // Rounded products are added up in N as long as their largest possible sum fits, then moved to A: 4 weights per pass, many places at once.
@@ -61,65 +69,87 @@ template <class N, class A> void sums(const int32_t* X, const int32_t* K, int64_
                                       int64_t ho, int64_t wo, int s, int64_t xm, const Lossy& q, Buf& y) {
     if (kh * kw == 1 && sh * sw == 1) W *= H, wo *= ho, H = ho = 1;  // one long row
     const int64_t w1 = (W + sw - 1) / sw, B = 2048 / int64_t(sizeof(N));  // columns of one phase (a stride reads every sw-th column); places per block
-    std::vector<N> P(size_t(c * H * w1 * sw + 64));  // whole vectors are read: up to 63 values behind the last row
-#pragma omp parallel for schedule(static) if (c * H * W > 65536)
+    Raw<N> P(size_t(c * H * w1 * sw + 64));  // whole vectors are read: up to 63 values behind the last row
+#pragma omp parallel for schedule(static) if (c * H * W > 400000)
     for (int64_t i = 0; i < c * H; i++)
         for (int64_t f = 0; f < sw; f++) for (int64_t n = 0, e = (W - f + sw - 1) / sw; n < e; n++) P[size_t((i * sw + f) * w1 + n)] = N(X[i * W + n * sw + f]);
     const N half = s ? N(N(1) << (s - 1)) : N(0), mask = s ? N((int64_t(1) << s) - 1) : N(0);
     const int64_t room = std::numeric_limits<N>::max();
-    struct Tap { int64_t at, most; N m; };
+    struct Tap { int64_t at; int32_t most; N m; };
     typedef N V __attribute__((vector_size(64)));
     constexpr int64_t L = 64 / int64_t(sizeof(N));
     const V vh = V{} + half, vm = V{} + mask, v1 = V{} + N(1);
     auto get = [](const N* z) { V v; std::memcpy(&v, z, 64); return v; };
     auto put = [](N* z, V v) { std::memcpy(z, &v, 64); };
     auto cut = [=](V t) { const V d = (t + vh) >> s; return d - (d & v1 & V((t & vm) == vh)); };  // / 2^s, ties to even
-#pragma omp parallel
+    const bool big = co * ho * wo * ci * kh * kw > 8000000;  // starting the threads costs more than a small convolution
+    // The taps of all outputs first; then one block of places for every output, so the input block stays in the cache.
+    const int64_t per = ci * kh * kw, many = std::max<int64_t>(1, per / std::max<int64_t>(1, std::min<int64_t>(per, 256)));
+    const int64_t Q = std::max<int64_t>(L, B / many / L * L);  // places per block: input block = per x Q values
+    const bool pack = ci == c && co >= 16;  // every output reads the same inputs: one block of them is put together once, in the order they are read
+    Raw<Tap> all_taps(size_t(co * per));
+    std::vector<int64_t> cnt(static_cast<size_t>(co));
+#pragma omp parallel for schedule(static) if (co * per > 300000)
+    for (int64_t k = 0; k < co; k++) {
+        const int32_t* f = K + k * per;
+        Tap* T = &all_taps[size_t(k * per)];
+        int64_t n = 0;
+        for (int64_t i = 0; i < ci; i++) for (int64_t u = 0; u < kh; u++) for (int64_t v = 0; v < kw; v++, f++)
+            if (*f) T[n++] = {pack ? ((i * kh + u) * kw + v) * Q : ((((k / cg) * ci + i) * H + u * dh) * sw + (v * dw) % sw) * w1 + (v * dw) / sw, int32_t((xm * std::abs(int64_t(*f)) + half) >> s), N(*f)};
+        cnt[size_t(k)] = n;
+    }
+    // small inputs per output (depthwise) gain nothing from sharing a block: then a task is a few outputs, else all outputs
+    const int64_t nb = (wo + Q - 1) / Q, threads = omp_get_max_threads(), kt = std::max<int64_t>(1, std::min(co, std::max<int64_t>(pack ? 16 : 1, (co * ho * nb + threads * 8 - 1) / (threads * 8) )));
+    const int64_t kb = (co + kt - 1) / kt;
+#pragma omp parallel if (big)
     {
-        std::vector<Tap> T;
-        std::vector<N> part(static_cast<size_t>(B));
-        std::vector<A> all(static_cast<size_t>(B));
-#pragma omp for schedule(static)
-        for (int64_t k = 0; k < co; k++) {
-            T.clear();
-            const int32_t* f = K + k * ci * kh * kw;
-            for (int64_t i = 0; i < ci; i++) for (int64_t u = 0; u < kh; u++) for (int64_t v = 0; v < kw; v++, f++)
-                if (*f) T.push_back({((((k / cg) * ci + i) * H + u * dh) * sw + (v * dw) % sw) * w1 + (v * dw) / sw, (xm * std::abs(int64_t(*f)) + half) >> s, N(*f)});
-            for (int64_t r = 0; r < ho; r++)
-                for (int64_t n0 = 0; n0 < wo; n0 += B) {
-                    const int64_t n1 = std::min(B, wo - n0);
-                    const N* base = P.data() + r * sh * sw * w1 + n0;
-                    N* a = part.data();
-                    A* b = all.data();
-                    std::fill_n(a, B, N(0));
-                    std::fill_n(b, B, A(0));
-                    int64_t sum = 0;
-                    auto flush = [&] { for (int64_t n = 0; n < n1; n++) b[n] = A(b[n] + a[n]); std::fill_n(a, B, N(0)); sum = 0; };
-                    size_t j = 0;
-                    for (; j + 4 <= T.size(); j += 4) {
-                        const Tap* t = &T[j];
-                        const int64_t need = t[0].most + t[1].most + t[2].most + t[3].most;
-                        if (need > room) break;
-                        if (sum + need > room) flush();
-                        sum += need;
-                        const N *z0 = base + t[0].at, *z1 = base + t[1].at, *z2 = base + t[2].at, *z3 = base + t[3].at;
-                        const V m0 = V{} + t[0].m, m1 = V{} + t[1].m, m2 = V{} + t[2].m, m3 = V{} + t[3].m;
-                        if (!s) for (int64_t n = 0; n < n1; n += L) put(a + n, get(a + n) + get(z0 + n) * m0 + get(z1 + n) * m1 + get(z2 + n) * m2 + get(z3 + n) * m3);
-                        else for (int64_t n = 0; n < n1; n += L) put(a + n, get(a + n) + cut(get(z0 + n) * m0) + cut(get(z1 + n) * m1) + cut(get(z2 + n) * m2) + cut(get(z3 + n) * m3));
-                    }
-                    for (; j < T.size(); j++) {
-                        const Tap& t = T[j];
-                        if (sum + t.most > room) flush();
-                        sum += t.most;
-                        const N* z = base + t.at;
-                        const V m = V{} + t.m;
-                        if (!s) for (int64_t n = 0; n < n1; n += L) put(a + n, get(a + n) + get(z + n) * m);
-                        else for (int64_t n = 0; n < n1; n += L) put(a + n, get(a + n) + cut(get(z + n) * m));
-                    }
-                    flush();
-                    int32_t* out = &y[size_t((k * ho + r) * wo + n0)];
-                    for (int64_t n = 0; n < n1; n++) out[n] = int32_t(fit(b[n], q));
+        std::vector<N> part(static_cast<size_t>(Q));
+        std::vector<A> all(static_cast<size_t>(Q));
+        Raw<N> block(pack ? size_t(per * Q) : 0);
+#pragma omp for collapse(3) schedule(dynamic, 1)
+        for (int64_t r = 0; r < ho; r++) for (int64_t h0 = 0; h0 < nb; h0++) for (int64_t kg = 0; kg < kb; kg++) {
+            if (pack) {
+                const N* from = P.data() + r * sh * sw * w1 + h0 * Q;
+                N* to = &block[0];
+                const int64_t here = std::min(Q, wo - h0 * Q);
+                for (int64_t i = 0; i < ci; i++) for (int64_t u = 0; u < kh; u++) for (int64_t v = 0; v < kw; v++, to += Q)
+                    std::memcpy(to, from + ((i * H + u * dh) * sw + (v * dw) % sw) * w1 + (v * dw) / sw, size_t(here) * sizeof(N)), std::fill(to + here, to + Q, N(0));
+            }
+            for (int64_t k = kg * kt; k < std::min(co, kg * kt + kt); k++) {
+                const Tap* T = &all_taps[size_t(k * per)];
+                const int64_t nt = cnt[size_t(k)], n0 = h0 * Q, n1 = std::min(Q, wo - n0);
+                const N* base = pack ? &block[0] : P.data() + r * sh * sw * w1 + n0;
+                N* a = part.data();
+                A* b = all.data();
+                std::fill_n(a, Q, N(0));
+                std::fill_n(b, Q, A(0));
+                int64_t sum = 0;
+                auto flush = [&] { for (int64_t n = 0; n < n1; n++) b[n] = A(b[n] + a[n]); std::fill_n(a, Q, N(0)); sum = 0; };
+                int64_t j = 0;
+                for (; j + 4 <= nt; j += 4) {
+                    const Tap* t = T + j;
+                    const int64_t need = int64_t(t[0].most) + t[1].most + t[2].most + t[3].most;
+                    if (need > room) break;
+                    if (sum + need > room) flush();
+                    sum += need;
+                    const N *z0 = base + t[0].at, *z1 = base + t[1].at, *z2 = base + t[2].at, *z3 = base + t[3].at;
+                    const V m0 = V{} + t[0].m, m1 = V{} + t[1].m, m2 = V{} + t[2].m, m3 = V{} + t[3].m;
+                    if (!s) for (int64_t n = 0; n < n1; n += L) put(a + n, get(a + n) + get(z0 + n) * m0 + get(z1 + n) * m1 + get(z2 + n) * m2 + get(z3 + n) * m3);
+                    else for (int64_t n = 0; n < n1; n += L) put(a + n, get(a + n) + cut(get(z0 + n) * m0) + cut(get(z1 + n) * m1) + cut(get(z2 + n) * m2) + cut(get(z3 + n) * m3));
                 }
+                for (; j < nt; j++) {
+                    const Tap& t = T[j];
+                    if (sum + t.most > room) flush();
+                    sum += t.most;
+                    const N* z = base + t.at;
+                    const V m = V{} + t.m;
+                    if (!s) for (int64_t n = 0; n < n1; n += L) put(a + n, get(a + n) + get(z + n) * m);
+                    else for (int64_t n = 0; n < n1; n += L) put(a + n, get(a + n) + cut(get(z + n) * m));
+                }
+                flush();
+                int32_t* out = &y[size_t((k * ho + r) * wo + n0)];
+                for (int64_t n = 0; n < n1; n++) out[n] = int32_t(fit(b[n], q));
+            }
         }
     }
 }
@@ -135,16 +165,21 @@ void conv(const Op& o, const Buf& x, Buf& y) {
     const int32_t* K = o.a[0].v.data();
     if (int64_t(y.size()) != co * ho * wo) fail("convolution: wrong output size");
     const int32_t* X = x.data();
-    Buf padded;
+    Raw<int32_t> padded((pt | pb | pl | pr) ? size_t(c * H * W) : 0);
     if (pt | pb | pl | pr) {
-        padded.assign(size_t(c * H * W), pv);
+#pragma omp parallel for schedule(static) if (c * H * W > 400000)
         for (int64_t i = 0; i < c; i++)
-            for (int64_t r = 0; r < h; r++) std::memcpy(&padded[(i * H + r + pt) * W + pl], &x[(i * h + r) * w], size_t(w) * 4);
+            for (int64_t R = 0; R < H; R++) {
+                int32_t* o_ = &padded[size_t((i * H + R) * W)];
+                if (R < pt || R >= pt + h) { std::fill_n(o_, W, pv); continue; }
+                std::fill_n(o_, pl, pv), std::memcpy(o_ + pl, &x[size_t((i * h + R - pt) * w)], size_t(w) * 4), std::fill_n(o_ + pl + w, pr, pv);
+            }
         X = padded.data();
     }
     // products fit into int32 (at most 65,535 x 32,768); sums are kept in int32 as long as that is provably enough
     int64_t xm = 1;
-    for (int64_t i = 0, n = c * H * W; i < n; i++) xm = std::max<int64_t>(xm, X[i] < 0 ? -int64_t(X[i]) : X[i]);
+#pragma omp parallel for schedule(static) reduction(max : xm) if (c * H * W > 400000)
+    for (int64_t i = 0; i < c * H * W; i++) xm = std::max<int64_t>(xm, X[i] < 0 ? -int64_t(X[i]) : X[i]);
     const int32_t half = s ? 1 << (s - 1) : 0, mask = s ? (1 << s) - 1 : 0;
 #ifdef OQ_CUDA
     if (s == 0 && ci > 1 && cg > 1 && xm > 0 && xm <= 256) {
@@ -159,7 +194,9 @@ void conv(const Op& o, const Buf& x, Buf& y) {
 #endif
     if (s >= 0 && s < 31) {
         int64_t km = 1, most = 0;  // largest weight, largest possible sum
-        for (int64_t k = 0, n = ci * kh * kw; k < co; k++) {
+        const int64_t n = ci * kh * kw;
+#pragma omp parallel for schedule(static) reduction(max : km, most) if (co * n > 300000)
+        for (int64_t k = 0; k < co; k++) {
             int64_t t = 0;
             for (int64_t i = 0; i < n; i++) { const int64_t m = std::abs(int64_t(K[k * n + i])); km = std::max(km, m); t += (xm * m + half) >> s; }
             most = std::max(most, t);
@@ -322,8 +359,12 @@ void step(const Op& o, const std::vector<const Buf*>& X, Buf& y) {
 #pragma omp parallel for if (N > 65536)
             for (int64_t i = 0; i < N; i++) y[size_t(i)] = I[i] < 0 ? C[o.a[1].v.size() > 1 ? i : 0] : s[I[i]];
         } else {
-            Buf all;
-            for (auto* b : X) all.insert(all.end(), b->begin(), b->end());
+            size_t n = 0;
+            for (auto* b : X) n += b->size();
+            Raw<int32_t> all(n);
+            n = 0;
+            for (auto* b : X) std::memcpy(&all[n], b->data(), b->size() * 4), n += b->size();
+#pragma omp parallel for if (N > 65536)
             for (int64_t i = 0; i < N; i++) y[size_t(i)] = I[i] < 0 ? C[o.a[1].v.size() > 1 ? i : 0] : all[size_t(I[i])];
         }
         break;
@@ -495,25 +536,41 @@ Plan Plan::load(const std::string& path) {
 
 std::vector<Buf> Plan::run(const std::vector<const int32_t*>& in) const {
     if (in.size() != inputs.size()) fail("wrong number of inputs");
+    std::vector<Buf> a;
+    for (size_t k = 0; k < in.size(); k++) a.emplace_back(in[k], in[k] + size[size_t(inputs[k].id)]);
+    return run(std::move(a));
+}
+
+std::vector<Buf> Plan::run(std::vector<Buf>&& in) const {
+    if (in.size() != inputs.size()) fail("wrong number of inputs");
     std::vector<Buf> t(size.size());
     std::vector<int> last(size.size(), -1);
     for (size_t k = 0; k < ops.size(); k++) for (int i : ops[k].in) last[size_t(i)] = int(k);
     for (auto& q : outputs) last[size_t(q.id)] = int(ops.size());
     static const bool show = std::getenv("HVE_TIME") != nullptr;  // HVE_TIME=1: time of every operation
-    for (size_t k = 0; k < in.size(); k++) { const auto i = size_t(inputs[k].id); t[i].assign(in[k], in[k] + size[i]); }
+    for (size_t k = 0; k < in.size(); k++) { const auto i = size_t(inputs[k].id); if (in[k].size() != size_t(size[i])) fail("wrong size of an input"); t[i] = std::move(in[k]); }
+    std::vector<Buf> spare;  // finished tensors: their memory is used again
     for (size_t k = 0; k < ops.size(); k++) {
         const Op& o = ops[k];
         std::vector<const Buf*> X;
         for (int i : o.in) { if (t[size_t(i)].size() != size_t(size[size_t(i)])) fail("a tensor is used before it exists"); X.push_back(&t[size_t(i)]); }
-        Buf y(static_cast<size_t>(size[size_t(o.out)]));
+        const size_t want = static_cast<size_t>(size[size_t(o.out)]);
+        Buf y;
+        if (o.kind == CONV || o.kind == BIAS || o.kind == APU || o.kind == GATHER)  // these write every value, so old values may stay in the memory
+            for (size_t j = 0; j < spare.size(); j++) if (spare[j].size() >= want) { y = std::move(spare[j]); spare.erase(spare.begin() + std::ptrdiff_t(j)); break; }
+        y.resize(want);
         const auto t0 = std::chrono::steady_clock::now();
         try { step(o, X, y); } catch (const std::exception& e) { fail("operation " + std::to_string(k) + " (kind " + std::to_string(o.kind) + "): " + e.what()); }
         if (show) std::fprintf(stderr, "op %4zu kind %2d %10zu values %9.3f ms\n", k, o.kind, y.size(), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
         t[size_t(o.out)] = std::move(y);
-        for (int i : o.in) if (last[size_t(i)] == int(k)) Buf().swap(t[size_t(i)]);
+        for (int i : o.in) if (last[size_t(i)] == int(k) && !t[size_t(i)].empty()) { spare.push_back(std::move(t[size_t(i)])); t[size_t(i)] = Buf(); if (spare.size() > 4) spare.erase(spare.begin()); }
     }
     std::vector<Buf> R;
-    for (auto& q : outputs) R.push_back(t[size_t(q.id)]);
+    for (size_t k = 0; k < outputs.size(); k++) {
+        bool again = false;
+        for (size_t j = k + 1; j < outputs.size(); j++) again = again || outputs[j].id == outputs[k].id;
+        if (again) R.push_back(t[size_t(outputs[k].id)]); else R.push_back(std::move(t[size_t(outputs[k].id)]));
+    }
     return R;
 }
 

@@ -870,7 +870,7 @@ class C:
         if s.mc:
             if os.environ.get("OWN_STAY", "1") == "1": import resident; resident.note(s, K, N, E, PL, mode, var, cl0)
             return K, nets
-        i = s.net.L[s.net.inputs[0]]; f = lambda x, e: dict(name=x.full, shape=(x.ho, x.wo, x.o) if e else (x.h, x.w, x.c), scale=front.scal(x.P["layer_params/" + ("output" if e else "input") + "_scales"]), zp=int(round(front.scal(x.P["layer_params/" + ("output" if e else "input") + "_zero_points"]))), orig=x.orig)
+        i = s.net.L[s.net.inputs[0]]; f = lambda x, e: dict(name=x.full, shape=(x.ho, x.wo, x.o) if e else (x.h, x.w, x.c), scale=front.steps(x.P["layer_params/" + ("output" if e else "input") + "_scales"]), zp=int(round(front.scal(x.P["layer_params/" + ("output" if e else "input") + "_zero_points"]))), orig=x.orig)
         hefnew.make(dict(name=s.net.name, inp=f(i, 1), outs=[dict(f(o, 0), bytes=2 if o.bits.endswith("a16") else 1, name=s.net.L[o.inp[0]].full) for o in (s.net.L[a] for a in s.net.outputs)], clusters=K, nets=nets, l4=getattr(s, "l4_portals", [])), out); s.info = dict(layers=len(var), clusters=len(N), sc=sum(v[0] for v in var.values()), bottleneck=s.bottleneck, est_fps=round(400e6 / max(1, s.bottleneck[1])), t_choose=round(t1 - t0, 1), t_place=round(t2 - t1, 1), t_all=round(time.time() - t0, 1), var={k: (v, mode[k]) for k, v in var.items()}); return s.info
 def can_compile(har):
     """(True, []) or (False, [reasons])"""

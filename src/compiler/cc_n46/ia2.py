@@ -287,6 +287,7 @@ def sim2(insns, left_pad, right_pad, rem=8, G=1):
 
 def can(x):
     """True when layer x can use our calculated 2-IA 3x3 stride-1 writer."""
+    if len(x.inp) == 2 and num.i0(x.P.get("elementwise_addition/feed_repeat", 1)) != 4: return False   # the programs below feed the second input 4 times; another count gave a wrong strength without a message (RULES 303)
     if not ON():
         return False
     if x.op != "conv" or x.bits != "a8_w8_a8" or x.k != 3 or x.kw != 3 or x.s != 1 or x.sw != 1:

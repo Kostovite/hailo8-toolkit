@@ -15,8 +15,13 @@ def pieces(n, h=1):
     while n // p > 0xffff: p *= 2
     if p > 1 and (n % (8 * p) or h * p > 0xffff): from front import Unsupported; raise Unsupported(f"output: rows of {n} bytes cannot be cut into {p} pieces")
     return p
+def per_channel(outs):
+    """format number 25: the steps of an output differ per channel; without it the runtime uses the first step for all, silently"""
+    return (25,) if any(isinstance(o.get("scale"), (list, tuple)) for o in outs) else ()
 def edge(e, layer, out, sysi, cl, port, direct=False):
-    layer = dict(layer, scale=struct.unpack("f", struct.pack("f", layer["scale"]))[0])  # the runtime compares the single value (float) with the list (double)
+    many = layer["scale"] if isinstance(layer["scale"], (list, tuple)) else [layer["scale"]] * layer["shape"][2]; many = [struct.unpack("f", struct.pack("f", v))[0] for v in many]
+    if len(many) != layer["shape"][2]: from front import Unsupported; raise Unsupported(f"{layer['name']}: {len(many)} steps for {layer['shape'][2]} channels")
+    layer = dict(layer, scale=many[0]); top = max(many)  # the runtime compares the single value (float) with the list (double)
     h, w, c = layer["shape"]; c8 = -(-c // 8) * 8; W8 = -(-w // 8) * 8; e.direction = 1 if out else 0; L = e.layer_info; L.name = layer["name"]; b = L.edge_layer_base
     b.height = b.padded_height = h; b.width = w; b.padded_width = w if out else W8; b.features = c; b.padded_features = c8 if out and not direct else c; b.format = 3 if out and not direct else 1; b.sys_index = sysi; b.core_bytes_per_buffer = w * c8 if out and not direct else W8 * c; b.core_buffers_per_frame = h; nb = layer.get("bytes", 1); b.data_bytes = nb
     if direct and not out: b.format = 0 if c % 8 else 3; b.padded_width = w; b.core_bytes_per_buffer = -(-w * c // 8) * 8; b.padded_features = c   # host input through the format converter
@@ -24,8 +29,8 @@ def edge(e, layer, out, sysi, cl, port, direct=False):
     b.core_bytes_per_buffer *= nb
     if out and direct and not crop(layer): b.padded_width = -(-w // (8 // nb)) * (8 // nb)
     if out: q = pieces(b.core_bytes_per_buffer, h); b.core_bytes_per_buffer //= q; b.core_buffers_per_frame *= q
-    z = b.buffer_indices.add(); z.index = port; z.cluster_index = cl; b.max_shmifo_size = 65536; n = L.numeric_info; n.qp_scale = layer["scale"]; n.qp_zp = layer["zp"]; n.limvals_min = -layer["zp"] * layer["scale"]; n.limvals_max = ((255 if nb == 1 else 32767) - layer["zp"]) * layer["scale"]
-    n.qp_zps.extend([layer["zp"]] * c); n.qp_scales.extend([layer["scale"]] * c); L.hn_output_layer_name = layer.get("hn", layer["name"]); L.original_names.append(layer.get("orig", layer["name"])); e.context_switch_info.context_name = layer["ctx"]; e.context_switch_info.buffers = 4294967295; e.context_switch_info.cache_id = -1
+    z = b.buffer_indices.add(); z.index = port; z.cluster_index = cl; b.max_shmifo_size = 65536; n = L.numeric_info; n.qp_scale = layer["scale"]; n.qp_zp = layer["zp"]; n.limvals_min = -layer["zp"] * top; n.limvals_max = ((255 if nb == 1 else 32767) - layer["zp"]) * top
+    n.qp_zps.extend([layer["zp"]] * c); n.qp_scales.extend(many); L.hn_output_layer_name = layer.get("hn", layer["name"]); L.original_names.append(layer.get("orig", layer["name"])); e.context_switch_info.context_name = layer["ctx"]; e.context_switch_info.buffers = 4294967295; e.context_switch_info.cache_id = -1
 STREAMS = (12, 13, 14, 15, 0, 2, 3, 5, 6, 7, 4, 8, 10, 11, 9)   # device-to-host streams used for direct outputs (8-column form, no format converter), in this order; stream 1 = host input
 def plan(outs, ci):
     """outs = [(bytes per value, channels)], ci = input channels -> [(stream, through a format converter?)]. Several outputs go straight from the clusters to the host, 8 and 16 bit alike (the host puts the 8-byte strips together);
@@ -85,7 +90,7 @@ def make(N, out, regs=None):
     if rowbytes(N["inp"]) > 0xffff: from front import Unsupported; raise Unsupported(f"input {N['inp']['name']} has rows of {rowbytes(N['inp'])} bytes, a stream takes 65535")   # pieces need p marks per row in every reader (owncc.pieces): only between contexts so far
     p = H.ProtoHEFHef(); p.header.hw_arch = 1; p.header.timestamp = 1000 * int(__import__("os").environ.get("SOURCE_DATE_EPOCH", "1766448000")); p.header.sdk_version = "3.33.1"; p.header.version = 5; 
     for x in ("abbale", "padded_ddr_buffers", "sequencer"): setattr(p.included_features, x, True)
-    for lst, ids in ((p.extensions, (0, 3, 26, 12)), (p.optional_extensions, (8, 11))):   # file format capability numbers the runtime asks for
+    for lst, ids in ((p.extensions, (0, 3, 26, 12) + per_channel(N["outs"])), (p.optional_extensions, (8, 11))):   # file format capability numbers the runtime asks for
         for t in ids: x = lst.add(); x.type_index = t; x.name = f"feature {t}"
     g = p.network_groups.add(); m = g.network_group_metadata; m.network_group_name = N["name"]; m.cfg_channels_count = 1; m.cfg_channels_config.add(); ctx = N["name"] + "_context_0"; [x.update(ctx=ctx) for x in [N["inp"]] + N["outs"]]
     uid = [100]

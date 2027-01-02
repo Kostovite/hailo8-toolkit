@@ -2,10 +2,10 @@
 
 namespace oq {
 namespace {
-constexpr i64 V = 4;
-using v4 = double __attribute__((vector_size(32), aligned(8), may_alias));
+constexpr i64 V = 8;
+using v4 = double __attribute__((vector_size(64), aligned(8), may_alias));  // 8 doubles: one AVX-512 register, two of AVX2
 inline v4 load(const double* p) { return *reinterpret_cast<const v4*>(p); }
-inline double hsum(v4 a) { return (a[0] + a[1]) + (a[2] + a[3]); }
+inline double hsum(v4 a) { return ((a[0] + a[1]) + (a[2] + a[3])) + ((a[4] + a[5]) + (a[6] + a[7])); }
 
 // c[0 .. 3][0 .. 2] += a[i] . b[j] over n values
 void dots(const double* const* a, const double* const* b, i64 n, double c[4][3]) {
@@ -26,7 +26,7 @@ void dots(const double* const* a, const double* const* b, i64 n, double c[4][3])
 // C[i, j] += sign * rows A[i] . rows B[j], i in [i0, i1), j in [0, nb(i)); tri: only j <= i
 void rowdots(const double* A, i64 la, i64 ra, const double* B, i64 lb, i64 rb, i64 n, double* C, i64 lc, double sign, bool tri) {
     constexpr i64 N = 512;
-#pragma omp parallel for schedule(dynamic, 1)
+#pragma omp parallel for schedule(dynamic, 1) if (double(n) * double(ra) * double(rb) > 8e6)  // starting the threads costs more than a small product
     for (i64 i0 = 0; i0 < ra; i0 += 32)
         for (i64 k = 0; k < n; k += N) {
             const i64 m = std::min(N, n - k), i1 = std::min(i0 + 32, ra);
@@ -47,7 +47,7 @@ void rowdots(const double* A, i64 la, i64 ra, const double* B, i64 lb, i64 rb, i
 
 Mat turn(const Mat& A) {
     Mat B(A.c, A.r);
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static) if (A.c * A.r > 400000)
     for (i64 j0 = 0; j0 < A.c; j0 += 32)
         for (i64 i = 0; i < A.r; i++)
             for (i64 j = j0; j < std::min(j0 + 32, A.c); j++) B[j][i] = A[i][j];
@@ -93,7 +93,9 @@ Mat tmul(const Mat& A, const Mat& B, bool same) {
     const Mat& q = same ? a : b;
     Mat C(A.c, B.c);
     rowdots(a.v.data(), a.c, a.r, q.v.data(), q.c, q.r, A.r, C.v.data(), C.c, 1, same);
-    if (same) for (i64 i = 0; i < C.r; i++) for (i64 j = 0; j < i; j++) C[j][i] = C[i][j];
+    if (same)
+#pragma omp parallel for schedule(dynamic, 1)
+        for (i64 b = 0; b < C.r; b += 64) for (i64 i = b; i < C.r; i++) for (i64 j = b; j < std::min(i, b + 64); j++) C[j][i] = C[i][j];  // 64 rows at a time
     return C;
 }
 
@@ -112,7 +114,7 @@ void cholesky(Mat& A) {
         if (k) {
             Mat C(n - k, e - k);
             rowdots(A[k], n, n - k, A[k], n, e - k, k, C.v.data(), C.c, 1, false);
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static) if ((n - k) * (e - k) > 400000)
             for (i64 i = k; i < n; i++) for (i64 j = k; j < e; j++) A[i][j] -= C[i - k][j - k];
         }
         for (i64 j = k; j < e; j++) {
@@ -126,7 +128,7 @@ void cholesky(Mat& A) {
                 A[i][j] = t / A[j][j];
             }
         }
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static) if ((n - e) * B * B > 4000000)
         for (i64 i = e; i < n; i++)
             for (i64 j = k; j < e; j++) {
                 double t = A[i][j];
@@ -136,30 +138,31 @@ void cholesky(Mat& A) {
     }
 }
 
+// t[0 .. 31] += sign * sum over j in [a, b) of f[j] * E[j][0 .. 31]
+static void gather(const double* f, const double* E, i64 a, i64 b, double* t, double sign) {
+    v4 s[4];
+    for (int q = 0; q < 4; q++) s[q] = load(t + q * V);
+    for (i64 j = a; j < b; j++) { const v4 m = v4{} + sign * f[j]; for (int q = 0; q < 4; q++) s[q] += m * load(E + j * 4 * V + q * V); }
+    for (int q = 0; q < 4; q++) *reinterpret_cast<v4*>(t + q * V) = s[q];
+}
+
 void solve(Mat A, Mat& B) {
     cholesky(A);
-    const i64 n = A.r;
-    Mat X = turn(B);  // right sides as rows
+    const i64 n = A.r, c = B.c;
     const Mat U = turn(A);
-#pragma omp parallel for schedule(static)
-    for (i64 r = 0; r < X.r; r++) {
-        double* x = X[r];
-        for (i64 i = 0; i < n; i++) {
-            const double* a = A[i];
-            double t = x[i];
-#pragma omp simd reduction(- : t)
-            for (i64 j = 0; j < i; j++) t -= a[j] * x[j];
-            x[i] = t / a[i];
-        }
-        for (i64 i = n - 1; i >= 0; i--) {
-            const double* a = U[i];
-            double t = x[i];
-#pragma omp simd reduction(- : t)
-            for (i64 j = i + 1; j < n; j++) t -= a[j] * x[j];
-            x[i] = t / a[i];
+    constexpr i64 R = 32;  // right sides at a time: the matrix is read once for all of them, and 4 registers keep the multipliers busy
+#pragma omp parallel if (double(n) * double(n) * double(c) > 8e6)
+    {
+        Mat E(n, R);
+#pragma omp for schedule(dynamic, 1)
+        for (i64 r = 0; r < c; r += R) {
+            const i64 w = std::min(R, c - r);
+            for (i64 i = 0; i < n; i++) { for (i64 q = 0; q < w; q++) E[i][q] = B[i][r + q]; for (i64 q = w; q < R; q++) E[i][q] = 0; }
+            for (i64 i = 0; i < n; i++) { gather(A[i], E.v.data(), 0, i, E[i], -1); for (i64 q = 0; q < R; q++) E[i][q] /= A[i][i]; }
+            for (i64 i = n - 1; i >= 0; i--) { gather(U[i], E.v.data(), i + 1, n, E[i], -1); for (i64 q = 0; q < R; q++) E[i][q] /= A[i][i]; }
+            for (i64 i = 0; i < n; i++) for (i64 q = 0; q < w; q++) B[i][r + q] = E[i][q];
         }
     }
-    B = turn(X);
 }
 
 // error of the sums = d^T H d with d = rounded - real weights.  H = U U^T (U upper): the error is a sum of squares, one per input, in which input i meets only the inputs rounded before it;
@@ -173,7 +176,7 @@ Mat refine(const Mat& W, const Mat& C, double top, double damp) {
     std::iota(order.begin(), order.end(), 0);
     std::stable_sort(order.begin(), order.end(), [&](i64 a, i64 b) { return v[size_t(a)] > v[size_t(b)]; });
     Mat H(d, d);  // in reversed order
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static) if (d * d > 400000)
     for (i64 i = 0; i < d; i++) {
         const double* c = C[order[size_t(d - 1 - i)]];
         for (i64 j = 0; j < d; j++) H[i][j] = c[order[size_t(d - 1 - j)]];
@@ -181,17 +184,16 @@ Mat refine(const Mat& W, const Mat& C, double top, double damp) {
     }
     cholesky(H);
     Mat F(d, d), out(d, o);  // F[i] = weights of the earlier differences for input i
-#pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static) if (d * d > 400000)
     for (i64 i = 0; i < d; i++)
         for (i64 j = 0; j < i; j++) F[i][j] = H[d - 1 - j][d - 1 - i] / H[d - 1 - i][d - 1 - i];
-#pragma omp parallel for schedule(static)
-    for (i64 a = 0; a < o; a += 8) {
-        const i64 b = std::min(a + 8, o);
-        Mat E(d, 8);
+#pragma omp parallel for schedule(dynamic, 1) if (double(d) * double(d) * double(o) > 8e6)
+    for (i64 a = 0; a < o; a += 32) {
+        const i64 b = std::min(a + 32, o);
+        Mat E(d, 32);
         for (i64 i = 0; i < d; i++) {
-            double t[8] = {};
-            const double* f = F[i];
-            for (i64 j = 0; j < i; j++) { const double* e = E[j]; for (int q = 0; q < 8; q++) t[q] += f[j] * e[q]; }
+            double t[32] = {};
+            gather(F[i], E.v.data(), 0, i, t, 1);
             for (i64 q = a; q < b; q++) {
                 const double w = W[order[size_t(i)]][q], r = clip(rint2(w - t[q - a]), -top, top);
                 out[order[size_t(i)]][q] = r;

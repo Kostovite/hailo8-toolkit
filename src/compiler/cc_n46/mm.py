@@ -7,6 +7,7 @@ import json, os, numpy as np, se
 from se import up, r, lp, Z
 OPS = ("mmq", "mmv"); FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data/mm_tail.json")
 MMN = os.environ.get("OWN_MMN", "1") != "0"
+ANY = os.environ.get("OWN_MMN", "1") == "2"   # 2 = also the forms that are not proven on the chip
 B, D = r(0, 0, 0x20000), r(0, 0, 0x80000); K1, K2, M = r(0, 0, 0x100), r(0xc, 0, 0x100), r(0xc, 0, 0x20); QO, RO, SO = r(0x28000), r(0x210, 0x800000, 0x600), r(0x210)
 E, F, G, H = r(0x700000), r(0, 0x80000001, 0x8010), r(0, 0, 0x8000), r(0x800000, 0, 0x8020)
 I = lambda s=0: r(0x210000, 0x80000800, 0x8820, s); J = lambda s=0: r(0x200000, 0, 0x8020, s)   # I: multiply and add, J: step without data; + r = with the store pulse of the results before (IR, JR) or its empty turn (IS, JS)
@@ -17,9 +18,9 @@ def nscs(x):
     if not MMN or x.bits != "a8_w8_a8": return (1,)
     if x.op == "mmq":
         V = up(x.w, 8); f = x.c // x.g
-        return (1,) + tuple(n for n in range(2, 9) if f >= 8 * n and x.h >= n and (x.h % n == 0 or V >= 2))
+        return (1,) + tuple(n for n in range(2, 9) if f >= 8 * n and x.h >= n and (x.h % n == 0 or V >= 2 and ANY))   # rows that do not divide (pad) gave wrong numbers on the chip: 20 rows over 3 and 8 (RULES 303)
     P = up(x.o // x.g, 8); N = x.c // x.g
-    return (1,) + tuple(n for n in range(2, 9) if P % n == 0 and N > 8 * n)
+    return (1,) + tuple(n for n in range(2, 9) if P % n == 0 and N > 8 * n and (n in (4, 8) or ANY))   # 2 was wrong on the chip, 4 and 8 exact (RULES 303)
 def pad_k(q, pad):
     """append pad dummy row handovers to the K producer so it sends ceil(h2/nsc)*nsc rows per frame to multi-SC mmq"""
     import lp as LPM, enc

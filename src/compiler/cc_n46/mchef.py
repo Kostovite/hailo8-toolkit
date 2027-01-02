@@ -51,7 +51,7 @@ def turn(K):
 def make(net, C, out):
     p = H.ProtoHEFHef(); p.header.hw_arch = 1; p.header.timestamp = 1000 * int(os.environ.get("SOURCE_DATE_EPOCH", "1766448000")); p.header.sdk_version = "3.33.1"; p.header.version = 5; many = len(C) > 1
     for x in ("abbale", "padded_ddr_buffers", "sequencer") + (("is_multi_context",) if many else ()): setattr(p.included_features, x, True)
-    for lst, ids in ((p.extensions, (0, 3, 26, 12) + ((4,) if many else ())), (p.optional_extensions, (8, 11))):
+    for lst, ids in ((p.extensions, (0, 3, 26, 12) + ((4,) if many else ()) + hefnew.per_channel([o for c in C for o in c["outs"]])), (p.optional_extensions, (8, 11))):
         for t in ids: x = lst.add(); x.type_index = t; x.name = f"feature {t}"
     g = p.network_groups.add(); m = g.network_group_metadata; m.network_group_name = net; m.cfg_channels_count = 1; m.cfg_channels_config.add(); g.networks_names.append(net); name = lambda i: f"{net}_context_{i}"; blob = [b""]; uid = [100]
     def nid(): uid[0] += 1; return uid[0]

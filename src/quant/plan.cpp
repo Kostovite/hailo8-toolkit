@@ -8,7 +8,7 @@ namespace oq {
 namespace {
 enum Kind { GATHER = 1, CONV, ADDTERM, BIAS, APU, MOCK, EWADD, EWMULT, EWMAC, MATMUL, REDMAX, REDSUM, AVGPOOL, MAXPOOL };
 i64 prod(const Ints& s) { i64 n = 1; for (i64 v : s) n *= v; return n; }
-Ints ints(const Arr& a) { Ints o; for (double v : a.v) o.push_back(i64(v)); return o; }
+Ints ints(const Arr& a) { Ints o; o.reserve(a.v.size()); for (double v : a.v) o.push_back(i64(v)); return o; }
 Ints rep(const Ints& v, i64 o) { Ints r; for (i64 x : v) r.insert(r.end(), size_t(o), x); return r; }
 }  // namespace
 
@@ -107,7 +107,8 @@ int Plan::layer(const Q& x, std::vector<int> T, bool sums) {
         const i64 zp = wide ? i64(x.at("zp_kernel", 0)) : 0, ci = i64(K.size()) / (x.k * x.k * x.o), kk = x.k * x.k;
         const i64 g = ci == x.c ? 1 : x.c / ci, q = x.k / 2 * x.d, e = x.d * (x.k - 1) + 1;
         Ints w(K.size());  // [o, ci, k, k]; dw constants are stored as [k, k, c, 1]
-        for (i64 a = 0; a < kk; a++) for (i64 i = 0; i < ci; i++) for (i64 o = 0; o < x.o; o++) w[size_t((o * ci + i) * kk + a)] = K[size_t((a * ci + i) * x.o + o)] - zp;
+#pragma omp parallel for schedule(static) if (i64(K.size()) > 65536)
+        for (i64 o0 = 0; o0 < x.o; o0 += 16) for (i64 a = 0; a < kk; a++) for (i64 i = 0; i < ci; i++) for (i64 o = o0; o < std::min(x.o, o0 + 16); o++) w[size_t((o * ci + i) * kk + a)] = K[size_t((a * ci + i) * x.o + o)] - zp;
         const Ints P = x.pads.empty() ? Ints{q, std::max<i64>((x.ho - 1) * x.s + e - q - x.h, 0), q, std::max<i64>((x.wo - 1) * x.across() + e - q - x.w, 0)} : x.pads;
         t = add(CONV, {T[0]}, out, {x.c, x.h, x.w, x.o, x.k, x.k, x.s, x.across(), x.d, x.d, P[0], P[1], P[2], P[3], i64(x.at("padding_const_value", x.at("zero_point_in", 0))), g, s, A, 1, 1}, {w});
     } else if (x.op == "ew_add" || x.op == "ew_sub") {
@@ -128,22 +129,22 @@ std::vector<IMap> Plan::run(const std::vector<const IMap*>& X) const {
 #pragma omp parallel for schedule(dynamic, 1) if (n * 2 > omp_get_max_threads())
     for (i64 i = 0; i < n; i++) try {
         std::vector<std::vector<int32_t>> in(X.size());
-        std::vector<const int32_t*> at;
         for (size_t j = 0; j < X.size(); j++) {
             const IMap& x = *X[j];
             const i64 P = x.h * x.w;
             in[j].resize(size_t(P * x.c));
             const int32_t* v = x.at(i * P);
             int32_t* u = in[j].data();
+#pragma omp parallel for schedule(static) if (P * x.c > 65536)
             for (i64 q0 = 0; q0 < P; q0 += 16) for (i64 c = 0, q1 = std::min(P, q0 + 16); c < x.c; c++) for (i64 q = q0; q < q1; q++) u[c * P + q] = v[q * x.c + c];  // 16 places at a time stay in the cache
-            at.push_back(in[j].data());
         }
-        const auto o = p.run(at);
+        const auto o = p.run(std::move(in));
         for (size_t j = 0; j < R.size(); j++) {
             IMap& y = R[j];
             const i64 P = y.h * y.w;
             const int32_t* u = o[j].data();
             int32_t* v = &y.v[size_t(i * P * y.c)];
+#pragma omp parallel for schedule(static) if (P * y.c > 65536)
             for (i64 q0 = 0; q0 < P; q0 += 16) for (i64 c = 0, q1 = std::min(P, q0 + 16); c < y.c; c++) for (i64 q = q0; q < q1; q++) v[q * y.c + c] = u[c * P + q];
         }
     } catch (...) {

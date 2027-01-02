@@ -3,11 +3,11 @@ A cluster is a ring; every unit reaches a short arc of the next kind: 16 subclus
 are neighbours and all pieces TOGETHER get at most 26 .. 39 subclusters of the 64 (4 pieces of 2 blocks: 29). Every reader has a copy of the buffer: its aligner reaches all blocks of that copy, every output unit its part of all copies.
 Necessary conditions only (controllers, ports and weights are not counted): False = proven impossible."""
 import os, sys, functools, itertools
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../probe/place"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 N = dict(B=128, S=64, A=20, I=32)
 @functools.lru_cache(1)
 def tabs():
-    import importlib.util as iu; z = iu.spec_from_file_location("place_legal", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../probe/place/legal.py")); L = iu.module_from_spec(z); z.loader.exec_module(L)
+    import importlib.util as iu; z = iu.spec_from_file_location("place_legal", os.path.join(os.path.dirname(os.path.abspath(__file__)), "place_legal.py")); L = iu.module_from_spec(z); z.loader.exec_module(L)
     w = lambda a, b: L.W[L.TAB[a, b]]; m = lambda q, n: [sum(1 << y for y in {b for a, b in q if a == i}) for i in range(n)]
     return dict(BA=m([(b, a) for a, b in w("APU", "MEMORY")], 128), AS=m([(b, a) for a, b in w("SUBCLUSTER", "APU")], 20), BI=m(w("MEMORY", "IALIGNER"), 128), IS=m(w("IALIGNER", "SUBCLUSTER"), 32), BP=m([(b, a) for a, b in w("INPUT", "MEMORY")], 128))
 bits = lambda v: [i for i in range(v.bit_length()) if v >> i & 1]
