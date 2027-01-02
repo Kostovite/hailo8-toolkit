@@ -1,7 +1,27 @@
 """rowsim.py: the net as a chain of workers, one job = one output row (from turbo/lab/map/pipesim.py). sim(..) -> (steps between two pictures, ...).  tune(s, mode, var): blocks to add to rings so that nobody waits (RULES 103.247)"""
-import heapq, collections, math
+import heapq, collections, math, os, ctypes, numpy as np
 import wcol, layers as LY
 adds = lambda x: x.op in ("gap", "rmax", "rsum") and x.ho == 1 < x.h   # pools and sums over the whole image: add row after row and give each row back at once; they never store the image (RULES 329)
+_L = None
+def lib():
+    """C++ event loop (cpp/rowsim.cpp), None without it (OWN_ROWSIM=py or not built)"""
+    global _L
+    if _L is None:
+        f = os.path.join(os.environ.get("OWN_BUILD") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../build"), "librowsim.so")
+        _L = ctypes.CDLL(f) if os.path.exists(f) and os.environ.get("OWN_ROWSIM") != "py" else False
+    return _L or None
+def fast(J, IN, OUT, NF, last):
+    K = sorted(J); N = {k: i for i, k in enumerate(K)}; E = [(w, k, i) for k in J for i, (w, *_) in enumerate(IN[k])]; at = {(k, i): j for j, (_, k, i) in enumerate(E)}; ring = {(r, i): (rows, h) for w in J for r, i, rows, h in OUT[w]}
+    f = lambda v: np.array(v, np.float64); g = lambda v: np.array(v, np.int32); p = lambda a: a.ctypes.data_as(ctypes.c_void_p); nj, ne = len(K), len(E); off, need, free = [], [], []
+    for w, k, i in E: off.append(len(need)); need += IN[k][i][1]; free += IN[k][i][2]
+    fin, busy, wait, done, why, end = np.zeros(NF + 1), np.zeros(nj), np.zeros(2 * ne + 1), g([0] * nj), g([0] * nj), np.zeros(1)
+    A = [f([J[k]["d"] for k in K]), f([J[k]["d0"] for k in K]), g([J[k]["n"] for k in K]), g([J[k]["L"] for k in K]), g([J[k]["x"].ho for k in K]), np.array([adds(J[k]["x"]) for k in K], np.uint8), g([N[w] for w, _, _ in E]), g([N[k] for _, k, _ in E]), g([ring[k, i][0] for _, k, i in E]), g([ring[k, i][1] for _, k, i in E]), g(off), g(need), g(free), fin, busy, wait, done, why, end]
+    n = lib().rowsim(nj, ne, NF, N[last], *map(p, A)); W = {k: collections.Counter() for k in J}
+    name = lambda a: "END" if a == -2 else None if a == -1 else ("IN " + E[a // 2][0] if a % 2 == 0 else "OUT " + E[a // 2][1])
+    for j, (w, k, i) in enumerate(E):
+        if wait[2 * j]: W[k]["IN " + w] += float(wait[2 * j])
+        if wait[2 * j + 1]: W[w]["OUT " + k] += float(wait[2 * j + 1])
+    return fin[:n].tolist(), {k: int(done[N[k]]) for k in J}, {k: float(busy[N[k]]) for k in J}, W, float(end[0]), lambda k: name(int(why[N[k]]))
 def sim(s, mode, var, NF=6, room={}):
     J = {}; IN = collections.defaultdict(list); OUT = collections.defaultdict(list); G = s.glue; W = {}
     for k, x in s.L.items():
@@ -23,6 +43,11 @@ def sim(s, mode, var, NF=6, room={}):
             h = x.h; L = j["L"]; need = [h if whole else min(h, max(1, math.ceil(st * L * y - pt + kh))) for y in range(j["n"])]; free = [h if y == j["n"] - 1 else 0 if whole else max(0, min(h, math.floor(st * L * (y + 1) - pt))) for y in range(j["n"])]
             rows = B[i]["n"] + room.get((a, k), 0) - (x.op == "activation"); 
             for w in src: IN[k].append((w, need, free)); OUT[w].append((k, len(IN[k]) - 1, rows, h))
+    last = [k for k in J if not OUT[k]] or list(J)[-1:]
+    if lib():
+        fin, done, busy, wait, t, why = fast(J, IN, OUT, NF, last[-1])
+        if len(fin) < NF: return None, {k: (why(k), done[k], J[k]["n"]) for k in J}, J, busy, wait, t
+        q = NF // 2; return (fin[-1] - fin[q - 1]) / (NF - q), None, J, busy, wait, t
     done = {k: 0 for k in J}; busy = {k: 0. for k in J}; freed = collections.defaultdict(int); H = []; run = set(); wait = {k: collections.Counter() for k in J}; since = {}; fin = []; t = 0.
     made = lambda w, q: q // J[w]["n"] * J[w]["x"].ho if adds(J[w]["x"]) else J[w]["L"] * q   # rows written after q jobs
     def why(k):
@@ -42,7 +67,6 @@ def sim(s, mode, var, NF=6, room={}):
         elif k in since and since[k][1] != w: wait[k][since[k][1]] += t - since[k][0]; since[k] = (t, w)
         elif k not in since: since[k] = (t, w)
     for k in J: go(k)
-    last = [k for k in J if not OUT[k]] or list(J)[-1:]
     while H:
         t, k = heapq.heappop(H); run.discard(k); j = J[k]; f, y = divmod(done[k], j["n"]); done[k] += 1; busy[k] += j["d" if y else "d0"]
         for i, (w, need, free) in enumerate(IN[k]): freed[k, i] = f * j["x"].h + free[y]

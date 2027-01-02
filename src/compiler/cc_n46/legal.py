@@ -244,19 +244,20 @@ def part(x, a, b):
     if x.op not in ("dw", "avgpool", "activation") or "kernel" not in P: return P
     K, B = np.asarray(P["kernel"]), np.asarray(P.get("bias", 0)); return dict(P, **({"kernel": K.reshape(x.k, x.kw, x.c, -1)[:, :, a:b]} if K.size == x.k * x.kw * x.c else {}), **({"bias": B.reshape(-1)[a:b]} if B.size > 1 else {}))
 CHAN = ("d2s", "s2d", "mpost", "mred", "esub") if os.environ.get("OWN_CHANCUT", "1") != "0" else ()   # every output channel is calculated alone (RULES 264)
+def part_(x, z): return x.op == "mred" and 1 < z < x.o and x.o % z == 0 and getattr(x, "rg", 1) == 1   # 16-bit product whose first factor has one channel for several outputs (group norm): cut by whole groups of outputs
 def chancut(x):
     """may the layer be cut by channels: all inputs have the channels of the output (d2s: 4 per output) or one channel for all"""
     r = 4 if x.op == "d2s" else 1; g = getattr(x, "g", None)
     if x.op == "s2d": return "s2d" in CHAN and x.c > 8 and x.c % 8 == 0 and x.cs == [x.c] and x.o == 4 * x.c   # 4 outputs per input (RULES 307)
-    return x.op in CHAN and x.o > 8 and x.o % 8 == 0 and all(c in (r * x.o, 1) for c in x.cs) and any(c == r * x.o for c in x.cs) and (x.op in ("d2s", "mpost") or g in (None, 1))
+    return x.op in CHAN and x.o > 8 and x.o % 8 == 0 and all(c in (r * x.o, 1) or part_(x, c) for c in x.cs) and any(c == r * x.o for c in x.cs) and (x.op in ("d2s", "mpost") or g in (None, 1) or any(part_(x, c) for c in x.cs))
 def cutchan(x, p):
     if x.op == "s2d":
         a = -(-(x.c // 8) // p) * 8; b = (getattr(x, "c0", None) or {}).get(0, 0); out = [clone(x, name=f"{x.name}__g{i}", c=min(x.c, c + a) - c, o=4 * (min(x.c, c + a) - c), cs=[min(x.c, c + a) - c], c0={0: b + c}) for i, c in enumerate(range(0, x.c, a))]
         return out + [glued(x, out, "c")] if len(out) > 1 else [clone(x)]
-    r = 4 if x.op == "d2s" else 1; a = -(-(x.o // 8) // p) * 8; out = []; old = getattr(x, "c0", None) or {}
+    r = 4 if x.op == "d2s" else 1; u = max([8] + [x.o // z for z in x.cs if part_(x, z)]); a = -(-(x.o // u) // p) * u; out = []; old = getattr(x, "c0", None) or {}
     for i, c in enumerate(range(0, x.o, a)):
-        e = min(x.o, c + a); cs = [r * (e - c) if z == r * x.o else z for z in x.cs]; kw = {"rp": (e - c) // cs[0]} if x.op == "mred" else {}
-        out.append(clone(x, name=f"{x.name}__g{i}", c=r * (e - c), o=e - c, cs=cs, c0={j: old.get(j, 0) + (r * c if z == r * x.o else 0) for j, z in enumerate(x.cs)}, **kw))
+        e = min(x.o, c + a); cs = [r * (e - c) if z == r * x.o else z * (e - c) // x.o if part_(x, z) else z for z in x.cs]; kw = {"rp": (e - c) // cs[0]} if x.op == "mred" else {}
+        out.append(clone(x, name=f"{x.name}__g{i}", c=r * (e - c), o=e - c, cs=cs, c0={j: old.get(j, 0) + (r * c if z == r * x.o else z * c // x.o if part_(x, z) else 0) for j, z in enumerate(x.cs)}, **kw))
     return out + [glued(x, out, "c")] if len(out) > 1 else [clone(x)]
 def cutdw(x, p, N):
     if chancut(x): return cutchan(x, p)
@@ -394,9 +395,10 @@ def relays(N):
     """want["A>K:relay"] = n: n exact copies one after the other between tensor A and its reader K. The short branch of a long skip connection stores the rows the long branch is behind; one output unit reaches 22 blocks, every copy adds as many (RULES 326)"""
     for e, n in RELAY.items():
         a, k = e.split(">"); x = N.get(a); use = [(y, i) for y in N.values() if y.name.split("__")[0] == k for i, q in enumerate(links(y)) if q == a]
-        if x is None or not use or wide(x) != "a8_w8_a8" or x.o % 8 or x.o < 16 or x.op in ("input_layer", "glue"): raise LY.Unsupported(f"layer {a}: no relay to {k}")
+        w = x is not None and wide(x) != "a8_w8_a8"
+        if x is None or not use or not w and (x.o % 8 or x.o < 16) or x.op in ("input_layer", "glue"): raise LY.Unsupported(f"layer {a}: no relay to {k}")
         new = []; src = x
-        for j in range(n): c = halves(src, f"{a}__r{j}_{k}"); c.relay = (j, n); new.append(c); src = c
+        for j in range(n): c = (mover if w else halves)(src, f"{a}__r{j}_{k}"); c.relay = (j, n); new.append(c); src = c
         for y, i in use: y.inp = [src.name if q == a else q for q in y.inp]
         L = list(N.items()); at = 1 + [b for b, _ in L].index(a); L[at:at] = [(c.name, c) for c in new]; N.clear(); N.update(L)
     return N

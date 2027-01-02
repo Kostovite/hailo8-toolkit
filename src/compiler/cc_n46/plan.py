@@ -247,22 +247,25 @@ def search(net, log=lambda *a: None, step=1.05):
     except (Unsupported, KeyError, AssertionError, IndexError) as e: log("no second list:", str(e)[:100]); S2 = []
     finally: FREE16[0] = True
     seen = set(); return [z for z in sorted([*S, *S2], key=lambda z: (z[0], z[1])) if not ((k := json.dumps(z[3], sort_keys=True)) in seen or seen.add(k))]
-def relay(net, pre):
+def relay(net, pre, T=0):
     """{"A>K:relay": n, "A:join": 1}: skip connections whose short branch has to store more than one output unit reaches (22 blocks): 1.5 x the rows the long branch is behind (owncc.lag) (RULES 326)"""
     import types, legal
     try: n = legal.run(front.L_(**net.__dict__), {k: v for k, v in pre.items()}); q = types.SimpleNamespace(net=n); owncc.C.lag(q)
     except (Unsupported, KeyError, AssertionError, IndexError, ValueError, AttributeError): return {}
-    o = {}
+    o = {}; P_ = []
     for e, d in q.extra.items():
         if len(e) != 2: continue
         k = e[0]; x = n.L[n.L[k].inp[e[1]]]; a = x.name
         if "__" in a or a not in net.L or k.split("__")[0] not in net.L or x.op in ("input_layer", "glue"): continue
         w = 4 if x.bits[-3:] == "a16" else 8; b = up(int(4 + 1.5 * d) * up(x.wo, w) * up(x.o, 8 // w) * (8 // w), 4096)
         if b > 21 and (b > 84 or w == 4):   # too long for copies on the chip, or 16 bit: wait in the PC (RULES 332)
-            if x.o % w == 0 and up(x.wo, w) * 8 * x.o % 512 == 0: o[f"{a}>{k.split('__')[0]}:park"] = math.ceil(1.5 * d) + 4; o[a + ":join"] = 1
+            if x.o % w == 0 and up(x.wo, w) * 8 * x.o % 512 == 0: P_.append((up(int(3 + 1.1 * d) * up(x.wo, w) * up(x.o, 8 // w) * (8 // w), 4096), x.ho * up(x.wo, w) * 8 * x.o, f"{a}>{k.split('__')[0]}", math.ceil(1.5 * d) + 4)); o[a + ":join"] = 1
             continue
         if w == 4 or x.o % 8 or x.o < 16: continue
         if 21 < b <= 84: o[f"{a}>{k.split('__')[0]}:relay"] = up(b, 21) - 1; o[a + ":join"] = 1   # a copy reads one normal buffer
+    use = 0; P_.sort()   # both directions of the link share 3.9 GB/s (RULES 333) at 400 MHz: while it would be slower than the plan, the smallest waits stay on the chip, up to half of its 1,024 blocks
+    while P_ and 2 * sum(z[1] for z in P_) * 400 / 3900 > T and use + P_[0][0] <= 500: b, _, e, _ = P_.pop(0); use += b; o[e + ":relay"] = up(b, 10)   # short rings: two of them have to lie within the reach of one unit (22 blocks)
+    for _, _, e, n in P_: o[e + ":park"] = n
     return o
 def search_(net, log=lambda *a: None, step=1.05):
     """search1, then again with the slowest 16-bit 3x3 convs in window form ("k:win" = pieces along the width; the plain form works through one strip after the other, which more units do not help)"""
@@ -297,7 +300,7 @@ def search_(net, log=lambda *a: None, step=1.05):
             if z_ and min(z_)[0] < 1 << 40: pre = {a_: v for a_, v in pre.items() if a_.split("__")[0] != k}; pre[k] = f"w{min(z_)[1]}"; log("second input in width pieces", k, min(z_)); no = no - {k}
         if no: legal.run(front.L_(**net.__dict__), {**pre, **{k: "unfuse" for k in no}}); pre.update({k: "unfuse" for k in no}); log("second input taken apart", sorted(no))
     except (Unsupported, KeyError, AssertionError, IndexError) as e: log("unfuse:", str(e)[:100])
-    RL = relay(net, pre) if os.environ.get("OWN_RELAY", "1") != "0" else {}   # long skip connections get copies on the way, with and without
+    RL = relay(net, pre, min(R)[0] if R else 0) if os.environ.get("OWN_RELAY", "1") != "0" else {}   # long skip connections get copies on the way, with and without
     if RL: log("relays", sorted(RL))
     def add(base):
         nonlocal err
@@ -385,6 +388,7 @@ def _one(a):
         try: c = C(net, want=w); c.tries = int(os.environ.get("OWN_LEARN", 12)); i = c.compile(tmp, budget=b, plan=False, strict=True); i["want_"] = w; return n, i, None   # a refused cluster names its smallest impossible group; the layers are divided again without it (RULES 103.245)
         except (Unsupported, KeyError, RuntimeError, AssertionError, ValueError) as e:
             more = {k + ":join": 1 for z in re.findall(r"piece (\S+) has \d+ readers \(at most 4\)", str(e)) for k in [z.split("__")[0]] if k in net.L and k + ":join" not in w}   # more readers than a memory block serves: a joining layer behind exactly this tensor, as stock has behind every cut layer (RULES 311)
+            if "no division into clusters" in str(e): more = {k + ":join": 1 for k, x in net.L.items() if x.op in ("concat", "concatw") and k + ":join" not in w}   # pieces that are read together have to sit in one cluster: joining layers behind the other joined tensors separate them (unet_m_8, RULES 335)
             if not more or os.environ.get("OWN_AUTOJOIN", "1") == "0": return n, None, str(e)[:140] or repr(e)[:140]
             w = {**w, **more}
     return n, None, "still too many readers"

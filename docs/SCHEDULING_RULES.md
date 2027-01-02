@@ -46,7 +46,7 @@ Runs of one second count the filling of the pipeline as working time and read 0.
 
 Compare files with `hailortcli run FILE -m hw_only`. In the default streaming mode the host can be the limit: with 224 x 224 x 3 inputs the test machine feeds roughly 9,000 to 9,900 frames per second, and two files of very different speed look the same.
 
-## Long skip connections, pools and PC memory (rules 326 to 332)
+## Long skip connections, pools and PC memory (rules 326 to 336)
 
 - **326 Relay.** One output unit reaches 22 memory blocks. A skip connection that has to wait longer gets exact copies in between (`want "A>K:relay": n`); each copy adds as many blocks. On unet_m_8: calculated 620,498 steps, chip 620,400 (329 -> 645 FPS, vendor 478).
 - **327 Softmax heads and joining layers together.** Plans with joining layers must keep the division of the softmax into heads; otherwise they look slower than they are and are dropped.
@@ -54,7 +54,11 @@ Compare files with `hailortcli run FILE -m hw_only`. In the default streaming mo
 - **329 Whole-image pools** add row by row and never store the image. Rings of joined tensors that are too short have to be deepened together; one alone gains nothing.
 - **330 Broadcast of a 1x1 map** unpacks all channels once per picture before its first row (about 2,500 steps for 192 channels). The ring behind it needs about 2 rows more.
 - **331 16-bit 2x2 max pooling** takes 4(n - 1) + 1 steps more per channel and output row (n = pairs of input strips).
-- **332 Waiting in PC memory.** A tensor can leave the chip and come back in the same load (`want "A>K:park": rows`): an output and an input stream joined by the runtime through a ring of that many rows. A row must be a multiple of 512 bytes. It costs twice the tensor on the PCIe link. The planner picks relays up to 84 blocks, and the PC for longer waits and for 16-bit tensors. First file checked byte for byte: hard_se_global_8.
+- **332 Waiting in PC memory.** A tensor can leave the chip and come back in the same load (`want "A>K:park": rows`): an output and an input stream joined by the runtime through a ring of that many rows. A row must be a multiple of 512 bytes. It costs twice the tensor on the PCIe link. The planner uses relays as long as they fit, and the PC only for the rest. First file checked byte for byte: hard_se_global_8.
+- **333 The PCIe link.** Both directions share one limit, about 3.9 GB/s on a 4-lane chip: two independent files gave 3.93 and 3.88 GB/s. FPS with parked tensors is at most 3.9e9 / (2 x parked bytes + input + output).
+- **334 Group norm.** A 16-bit product whose first factor has one channel for several outputs can be cut by whole groups of outputs.
+- **335 No division into clusters.** Pieces that are read together have to sit in one cluster. Joining layers behind the other joined tensors separate them; the planner adds them by itself.
+- **336 Short rings.** In a chain of relays use rings of about 10 blocks: two of them have to lie within the reach of one unit. hard_groupnorm_8 keeps all eight waits on the chip this way: calculated 209 FPS, chip 208.6, the vendor's file (five tensors in PC memory) 183.6, output identical.
 
 ## Results
 
