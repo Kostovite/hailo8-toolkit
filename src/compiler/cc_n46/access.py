@@ -56,8 +56,18 @@ def stall(s, mode, var, T=None):
             p = 1
             for f, q in F.get(a, ()): z = min(.6, f / max(T, S[a])); p *= 1 - min(1, .87 * q * z / (1 - z))   # RULES 261: share of the time in one block (derived, chip .751 / .874 for 3/4 / 7/8) x queue z / (1 - z) x .87 (measured)
             t = S[a] + w.get(a, 0) * (1 - p)
-        R[a] = t
+        R[a] = t + burst(s, mode, var, a, t, A) * (S[a] >= .9 * T)
     return R
+def burst(s, mode, var, a, T, A):
+    """steps a depthwise writer waits for 1x1 readers with ONE group when the rows of the ring SHARE memory blocks: such a reader fetches in every step, c steps in a row, and leaves no free access. The writer wants to store every d steps, so it
+    meets a burst after d / 2 on average and waits for the rest: c - d / 2 steps of c (c^2 / 2 d when it stores less than once per burst). Nothing fitted; readers with more groups leave room; rows in blocks of their own never meet (RULES 323)"""
+    x = s.L[a]; e = 0.
+    if x.op != "dw": return 0
+    for r in A:
+        k = r[4]
+        if r[3] != a or r[10] >= BLK or k not in var or k not in s.L or s.L[k].op != "conv" or s.L[k].k != 1 or s.L[k].bits[:2] != "a8" or len(s.L[k].inp) != 1 or tuple(var[k][1][:2]) != ("r1", 1): continue
+        c = s.L[k].c; d = T / max(1, r[1]); e = max(e, r[2] * (1 - d / 2 / c if d <= c else c / 2 / d))
+    return e
 def inring(s, mode, var):
     """(steps, input, reader): the ring the PC writes. One block serves one access per step (RULES 103.240), so rows that share a block last stores + fetches of the reader, also behind two joined ports (RULES 320).
     Measured: uncut 1x1 readers 1.004 - 1.012 of it on 9 shapes, width pieces (every copy is read by one piece only) .757 / .807 against .75 / .79"""

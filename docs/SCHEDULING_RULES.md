@@ -18,6 +18,7 @@ Speed of a network = 400,000,000 / steps of its slowest part. A part is a layer 
 - **Result stream to the PC:** a row takes 1.0262 x words + 16.5 steps (1 word = 8 bytes). Checked on shapes that were not used for the fit: 0.997 to 1.011. Why the fixed part exists is not known.
 - **The ring the PC writes** obeys the memory-block law as well: one access per step, so a frame needs at least the stores of the PC plus the fetches of its reader. The PC stores the real channels (3 of a picture), not groups of 8. 9 shapes: 1.004 to 1.012.
 - **Store loop of a layer with a second input:** it always writes 8 x units per strip x groups x rounds channels. When that is more than the layer has, the surplus overwrites good values without a message. Such forms are refused.
+- **Bursts:** a 1x1 layer with one group fetches in every step, c steps in a row (c = its input channels). When its rows share a memory block with a depthwise writer that stores every d steps, the writer loses about c - d / 2 steps per burst: up to 12 % of the speed. Rows in blocks of their own do not meet, and the compiler now chooses that by itself. 17 shapes within 1.1 %.
 - **Second aligner:** it keeps its last number until it is cleared by its own bits (0x1000 + 0x100).
 
 ## Compiler findings (not properties of the chip)
@@ -38,6 +39,8 @@ Speed of a network = 400,000,000 / steps of its slowest part. A part is a layer 
 - Aligning groups of 8 rows with memory blocks: no gain (4,683 and 4,678 FPS).
 
 ## Measuring
+
+Runs of one second count the filling of the pipeline as working time and read 0.5 to 2 % too slow. Use 8 seconds, or two lengths: (3 x FPS of 3 s - FPS of 1 s) / 2. With 8 to 10 s two checked files were within 0.1 % of the estimate.
 
 Compare files with `hailortcli run FILE -m hw_only`. In the default streaming mode the host can be the limit: with 224 x 224 x 3 inputs the test machine feeds roughly 9,000 to 9,900 frames per second, and two files of very different speed look the same.
 
