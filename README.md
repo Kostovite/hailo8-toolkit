@@ -1,6 +1,6 @@
 # hailo8-toolkit
 
-**Open-source, zero-SDK toolchain for the Hailo-8 (26 TOPS) accelerator**: bit-exact integer simulator, C++17 ONNX rewriter & quantizer, closed-form zero-search compiler, and zero-copy heterogeneous co-processor (**Hailo-8 + x86 AVX2/AVX-512 + ARM64 NEON + CUDA `sm_52`+**).
+**Open-source, zero-SDK toolchain for the Hailo-8 (26 TOPS) accelerator**: bit-exact integer simulator, C++17 ONNX rewriter & quantizer, compiler with layer programs by formula, and zero-copy heterogeneous co-processor (**Hailo-8 + x86 AVX2/AVX-512 + ARM64 NEON + CUDA `sm_52`+**).
 
 > Not affiliated with Hailo. Contains no Hailo source code, proprietary compiler binaries, or firmware. Only HailoRT is needed at inference time on physical silicon.
 
@@ -8,8 +8,8 @@
 
 ## Why v2.0?
 
-- **Zero multi-day search**: Replaces Hailo DFC's single-threaded Slotter / CP-SAT search with closed-form silicon equations (**Rules 1–301**): compiles in **seconds** instead of hours/days, and beats stock by **+25% to +34%** on multi-context models (all 8/8 L4 engines unlocked + `op[0]` overlapped DMA pre-fetch).
-- **200 / 200 ONNX operators accounted for**: `976 / 976` (100%) tested operator forms are **`EXACT 1.0`** on real Hailo-8 silicon (`works: 129`, `partly: 18`, `folded: 11`, `host: 42`, `missing: 0`, `untested: 0`, `wrong: 0`).
+- **Compiles in minutes, not days**: layer programs come from formulas measured on the chip (325 numbered findings; the ones for speed are in [docs/SCHEDULING_RULES.md](docs/SCHEDULING_RULES.md)); only the choice of pieces and their place on the chip is searched. On our 64 test networks the middle build time is about 3 minutes. Against the vendor's compiler, same quantized network, output checked byte for byte: 28 networks faster, 9 equal, 18 slower, 9 large ones gave no file within 30 minutes (2 January 2027).
+- **ONNX operators**: 986 operator forms tested. 914 work well, 67 run with a clear loss of accuracy or only in part, 5 do not work yet. Weak spots: 16-bit comparisons and rounding, reductions, TopK / ArgMax, recurrent layers, attention. Details: [docs/HAILO8_OPERATOR_SUPPORT.md](docs/HAILO8_OPERATOR_SUPPORT.md).
 - **Modular, portable host kernels**: Clean `KernelTable` backend interface (`src/runtime/kernels/api.hpp`) with bit-exact implementations for **Scalar**, **x86 AVX2**, **x86 AVX-512**, **ARM64 NEON** (Raspberry Pi 5 / Jetson / Apple Silicon / Graviton), and **CUDA `sm_52`+**. Adding SVE, RISC-V RVV, or Vulkan takes one file ([docs/ADDING_A_BACKEND.md](docs/ADDING_A_BACKEND.md)).
 - **26 TOPS Heterogeneous Co-Processing**: Keeps Hailo-8 pinned on high-TOPS 8-bit `Conv 3×3 / 1×1` while offloading slow 16-bit / wire-bound / discontinuous layers onto CPU SIMD or GPU over shared zero-copy DMA memory (`cudaHostRegister` + `vd->dma_map`).
 
@@ -47,7 +47,7 @@ Running `make install` installs 5 prefixed commands into `~/.local/bin/` (overri
 
 | Command | Role | What It Does | Example |
 |---|---|---|---|
-| **`hailo-h8c`** | Unified entry point | Single CLI wrapping `quant`, `compile` (zero-search `cc_n46` with all-8 L4 engines, `op[0]` DMA pre-fetch, resident weights), `sim`, `profile` (direct `.onnx` input), and `cohost`. | `hailo-h8c compile model.har model.hef` |
+| **`hailo-h8c`** | Unified entry point | Single CLI wrapping `quant`, `compile` (`cc_n46` with all-8 L4 engines, `op[0]` DMA pre-fetch, resident weights), `sim`, `profile` (direct `.onnx` input), and `cohost`. | `hailo-h8c compile model.har model.hef` |
 | **`hailo-ownquant`** | Rewriter + Quantizer (C++17) | Rewrites unsupported ONNX ops (RoPE, Attention, STFT, CumProd, MaxUnpool, Swish, etc.) and quantizes to optimal 8-bit / 16-bit / multi-table PWL `.har` with zero Hailo SDK. | `hailo-ownquant model.onnx model.har --calib calib.npy` |
 | **`hailo-hvengine`** | Bit-exact Simulator (C++17 + OpenMP) | Runs exact Hailo-8 silicon integer arithmetic (`2,288 / 2,289` corpus parity) without a physical chip. Ideal for verifying SNR/dB and debugging precision before hardware deployment. | `HVE_TIME=1 hailo-hvengine plan.hve in.bin out.bin` |
 | **`hailo-h8roofline`** | 26 TOPS Roofline & Cut Solver (C++17) | Evaluates closed-form Rules 1–301 in milliseconds to diagnose per-layer bottlenecks (`compute`, `wire`, `dw_sparse`, `bit16_quad`, `non_mac`) and find the optimal split between Hailo-8 and CPU SIMD / GPU. | `hailo-h8c profile model.onnx --cores 16 --batch 4` |
@@ -68,7 +68,7 @@ hailo8-toolkit/
 │   ├── quant/                  # `ownquant`: C++17 ONNX rewriter + 8/16-bit/2-table quantizer
 │   ├── compiler/
 │   │   ├── cpp/                # `libowncc.a` + `h8roofline` (closed-form silicon math & cut solver)
-│   │   └── cc_n46/             # Zero-search closed-form HEF compiler (Rules 1-301)
+│   │   └── cc_n46/             # HEF compiler: layer programs by formula, search for the placement
 │   └── runtime/                # `cohost`: zero-copy Hailo-8 + CPU SIMD + CUDA pipeline
 │       ├── cohost.hpp          # Async pipelined executor (chip + pc + gpu_mm + gpu_soft)
 │       ├── border.cpp          # Single-pass fused NHWC<->NCHW + quant/dequant
